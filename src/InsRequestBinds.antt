@@ -2,6 +2,7 @@
 -- handler requires a positive request not exceeding the receipt's shares, the receipt bound
 -- to the claimed pool, the claimed pool bound to the claimed market, and its effects never
 -- touch R_shares (percolator-lean compiled_requestWithdraw_locks_timer / ins_request_locks_cap_compiled).
+-- Op 4 is now the run of its Prog program; perc.Prog.InsBridge.req-spec gives its requires and writes.
 from Prim.Native.Nat use ◌<◌, ◌≤◌
 from native.Bool use eqb, eqb-eq-true_iff, leb, leb-eq-true_iff, ltb, ltb-eq-true_iff
 from native.List use length
@@ -9,18 +10,18 @@ from svm.Bytes use rd
 from svm.Account use Db, Ix, key, fld, ok, allOk
 from svm.Contract use fx, step-ok, apply, apply1
 from perc.Ins.Layout use R_shares, R_pool, P_market
-from perc.Ins.Module use requestWithdraw, requestChecks, requestEffects, poolChecks, receiptChecks, nonDup, len, mulDivOk
+from perc.Ins.Module use requestWithdraw, requestStep, requestChecks, requestEffects, kindOf, poolChecks, receiptChecks, nonDup, len, mulDivOk
+from perc.Prog.InsBridge use req-spec
 from std.Bool use true
-from std.Path use refl, ◌≡◌
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
 
 pub request-binds-and-keeps : (ix : Ix) (db db' : Db) → requestWithdraw ix db ≡ ok db' →
     (0 < rd 8 ix.ixd 1) × (rd 8 ix.ixd 1 ≤ fld 8 db (key ix 1) R_shares)
   × (fld 32 db (key ix 1) R_pool ≡ key ix 0)
   × (key ix 3 ≡ fld 32 db (key ix 0) P_market)
   × (fld 8 db' (key ix 1) R_shares ≡ fld 8 db (key ix 1) R_shares)
-unfolding requestWithdraw
 request-binds-and-keeps ix db db' h =
-  let q = step-ok _ _ db db' h in
+  let q = step-ok (requestChecks (kindOf ix db) ix db) (requestEffects (kindOf ix db) ix db) db db' (unfold requestStep in (sym (req-spec ix db) ∙ h)) in
   let c : (ltb 0 (rd 8 ix.ixd 1) ≡ true) × (leb (rd 8 ix.ixd 1) (fld 8 db (key ix 1) R_shares) ≡ true)
         × (eqb (fld 32 db (key ix 1) R_pool) (key ix 0) ≡ true)
         × (eqb (key ix 3) (fld 32 db (key ix 0) P_market) ≡ true)
