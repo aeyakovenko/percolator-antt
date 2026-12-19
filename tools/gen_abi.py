@@ -73,7 +73,7 @@ unfoldable pub codeOf : Res Db → ℕ
 codeOf (ok d) = 0
 codeOf (err e) = e
 
-unfolding K = (bytesOf, lamOf, codeOf,
+unfolding K = (bytesOf, lamOf, codeOf, perc.Ins.Module.mktLoads, svm.Account.loads,
   svm.Account.key, svm.Account.isSigner, svm.Account.isWritable, svm.Account.isDup, svm.Account.mem, svm.Account.fld,
   svm.Account.put, svm.Account.setData, svm.Account.upd, svm.Bytes.rd, svm.Bytes.wr, svm.Bytes.byte, svm.Account.guard,
   svm.Account.allOk, svm.Contract.step, svm.Contract.apply, svm.Contract.apply1, svm.Contract.closeEffs,
