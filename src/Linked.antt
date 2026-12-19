@@ -350,14 +350,6 @@ withdraw-succeeds-any core ix db ce h1 h2 pos h4 h5 n89 n9p n8p =
   , rw (svm.Contract.step-all _ _ db h1, ltb-of-lt pos, svm.Contract.step-all (payChecks ix) [] db1 h2)
       (unfold invoke apply in rw (cp, okA) refl) )
 
-pub withdraw-succeeds : (ix : Ix) (db : Db)
-  → allOk (withdrawChecks (kindOf ix db) ix db) ≡ true → allOk (payChecks ix) ≡ true → 0 < payout (kindOf ix db) ix db
-  → allOk (cwChecks (withdrawCpi (kindOf ix db) ix (payout (kindOf ix db) ix db)) db (cashOff (kindOf ix db)) (authOff (kindOf ix db)) (totOff (kindOf ix db))) ≡ true
-  → allOk (svm.Spl.tcChecks (cwTransfer (withdrawCpi (kindOf ix db) ix (payout (kindOf ix db) ix db)) db) db) ≡ true
-  → (key ix 8 ≡ key ix 9 → ⊥) → (key ix 9 ≡ ix.prog → ⊥) → (key ix 8 ≡ ix.prog → ⊥)
-  → (db' : Db) × (withdraw (coreProgram tokenProgram) ix db ≡ ok db')
-withdraw-succeeds ix db = withdraw-succeeds-any (coreProgram tokenProgram) ix db (λ d. refl)
-
 -- ---- the vault's Core call: Op 7 WithdrawCollateral
 
 pub wc-enabled : (fresh : Ix → Db → List (Bool × ℕ)) (ix : Ix) (db : Db) → allOk (wcChecks fresh ix db) ≡ true
@@ -399,62 +391,3 @@ pub settleCpi-amount : (env : perc.Vault.Module.VaultEnv) (ix : Ix) (d : Db) (am
 unfolding perc.Vault.Module.settleCpi replicate
 settleCpi-amount env ix d amt h = rw (rd-wr 8 1 _ 0 7 1) (rd-wr_same 8 (replicate 9 0) 1 amt omega h)
 
--- SETTLE PAYS THE OWNER, END TO END: a paying Op 9 settle debits the vault portfolio's capital, the
--- Dex total capital and the Dex vault balance by exactly the payout, the Dex vault token account
--- loses it and the destination — the receipt owner's token account (`settle-promise`) — gains it.
--- For any NAV environment and any leg-freshness requires; no assumption about Core.
-pub settle-linked : (env : perc.Vault.Module.VaultEnv) (fresh : Ix → Db → List (Bool × ℕ)) (ix : Ix) (db db' : Db) (nav : ℕ)
-  → perc.Vault.Module.settle env (coreProgram7 tokenProgram fresh) ix db ≡ ok db' → (key ix 10 ≡ ix.prog → ⊥)
-  → env.settleNav ix db ≡ ok nav → 0 < perc.Vault.Module.sPay ix db nav →
-    (amount db' (key ix 3) ≡ amount db (key ix 3) + perc.Vault.Module.sPay ix db nav)
-  × (amount db' (key ix 8) + perc.Vault.Module.sPay ix db nav ≡ amount db (key ix 8))
-  × (fld 8 db' (key ix 5) F_cap + perc.Vault.Module.sPay ix db nav ≡ fld 8 db (key ix 5) F_cap)
-  × (fld 8 db' (key ix 4) D_totalCapital + perc.Vault.Module.sPay ix db nav ≡ fld 8 db (key ix 4) D_totalCapital)
-  × (fld 8 db' (key ix 4) D_vaultBalance + perc.Vault.Module.sPay ix db nav ≡ fld 8 db (key ix 4) D_vaultBalance)
-unfolding perc.Vault.Module.settle
-settle-linked env fresh ix db db' nav h ne en pos =
-  let core = coreProgram7 tokenProgram fresh in
-  let b1 = bind-ok (svm.Account.guard (perc.Vault.Module.settleChecks1 ix db) db) _ db' h in
-  let g1 = svm.Account.guard-ok _ db b1.0 b1.1 in
-  let nd = settle-nodup ix db g1.0 in
-  let b2 = bind-ok (env.settleNav ix db) (perc.Vault.Module.settleAfterNav env core ix db) db' b1.2 in
-  let nv : b2.0 ≡ nav = let x = b2.1 in let y = en in cc in
-  let b3 = bind-ok (svm.Contract.step (perc.Vault.Module.settleChecks2 ix db b2.0) (perc.Vault.Module.settleEffects ix db) db)
-             (perc.Vault.Module.settleTail env core ix db b2.0) db' (unfold perc.Vault.Module.settleAfterNav in b2.2) in
-  let q3 = step-ok _ _ db b3.0 b3.1 in
-  let P = perc.Vault.Module.sPay ix db b2.0 in
-  let S = perc.Vault.Module.settleCpi env ix db P in
-  let b4 = bind-ok (perc.Vault.Module.settlePay env core ix db P b3.0) (λ d3. svm.Contract.step (perc.Vault.Module.exitGate ix d3 P) [] d3) db'
-             (unfold perc.Vault.Module.settleTail in b3.2) in
-  let e4 : b4.0 ≡ db' = unfold apply in (step-ok _ [] b4.0 db' b4.2).1 in
-  let pos' : 0 < P = rw nv pos in
-  let s4 : cond (ltb 0 P) (svm.Account.bind (svm.Contract.step [ (leb (length (env.trail ix db)) perc.Vault.Layout.MAX_LEGS, perc.Errors.invalidParams) ] [] b3.0)
-            (λ d2. invoke core ix.prog S d2)) (ok b3.0) ≡ ok b4.0 = unfold perc.Vault.Module.settlePay in b4.1 in
-  let t : svm.Account.bind (svm.Contract.step [ (leb (length (env.trail ix db)) perc.Vault.Layout.MAX_LEGS, perc.Errors.invalidParams) ] [] b3.0)
-            (λ d2. invoke core ix.prog S d2) ≡ ok b4.0 = rw (ltb-of-lt pos') at s4 in
-  let b5 = bind-ok _ (λ d2. invoke core ix.prog S d2) b4.0 t in
-  let e5 : b3.0 ≡ b5.0 = unfold apply in (step-ok _ [] b3.0 b5.0 b5.1).1 in
-  let io = svm.Cpi.invoke-ok core ix.prog S b5.0 b4.0 b5.2 in
-  let wc = rw (coreProgram7-S tokenProgram fresh env ix db P b5.0) at io.1 in
-  let M = collateral-moves fresh S b5.0 io.0 wc in
-  let SP = perc.Vault.Promises.settle-promise env core ix db db' h ne in
-  let nv2 : SP.5.0 ≡ b2.0 = let x = SP.5.1 in let y = b2.1 in cc in
-  let pl : P < 2 ^ 64 = omega (rw nv2 at SP.5.2, fld-lt 8 db (key ix 1) perc.Vault.Layout.VR_exitCap) in
-  let am : rd 8 S.ixd 1 ≡ P = settleCpi-amount env ix db P pl in
-  let ks : (key S 0 ≡ key ix 4) × (key S 1 ≡ key ix 5) × (key S 3 ≡ key ix 3) × (key S 5 ≡ key ix 8)
-       = unfold perc.Vault.Module.settleCpi svm.Account.key in (refl, refl, refl, refl) in
-  let dp : (x w o : ℕ) → mem x S.accs ≡ true → fld w db' x o ≡ fld w io.0 x o =
-        λ x w o m. fld-bytes w io.0 db' x o (ap (λ a. a.bytes) (sym (ap (λ d. d x) e4) ∙ sym (ap (λ d. d x) io.3) ∙ svm.Cpi.restrict-in S.accs b5.0 io.0 x m)) in
-  let fr : (j w o : ℕ) → isDup ix j ≡ false → 2 < j → j < 11 → fld w b5.0 (key ix j) o ≡ fld w db (key ix j) o =
-        λ j w o dj p1 p2. rw (← e5, ← q3.1) (fld-bytes w db _ (key ix j) o (ap (λ a. a.bytes) (apply-frame (perc.Vault.Module.settleEffects ix db) db (key ix j)
-          (unfold perc.Vault.Module.settleEffects perc.Vault.Module.accrue svm.Contract.closeEffs foot effKey mem in
-            grind_qf ((eqb-eq-false_iff _ _).1 (nonDup-ne ix j 0 dj omega (omega nd.4)), (eqb-eq-false_iff _ _).1 (nonDup-ne ix j 1 dj omega (omega nd.4)),
-                      (eqb-eq-false_iff _ _).1 (nonDup-ne ix j 2 dj omega (omega nd.4))))))) in
-  let mS : (x : ℕ) → (eqb x (key ix 4) || eqb x (key ix 5) || eqb x (key ix 3) || eqb x (key ix 8)) ≡ true → mem x S.accs ≡ true =
-        λ x e. unfold perc.Vault.Module.settleCpi mem in grind_qf e in
-  rw (← nv)
-  ( dp (key ix 3) 8 64 (mS _ (grind_qf (eqb-refl (key ix 3)))) ∙ rw (ks.2, am) at M.0 ∙ ap (λ x. x + P) (fr 3 8 64 nd.0 omega omega)
-  , ap (λ x. x + P) (dp (key ix 8) 8 64 (mS _ (grind_qf (eqb-refl (key ix 8))))) ∙ rw (ks.3, am) at M.1 ∙ fr 8 8 64 nd.3 omega omega
-  , ap (λ x. x + P) (dp (key ix 5) 8 _ (mS _ (grind_qf (eqb-refl (key ix 5))))) ∙ rw (ks.1, am) at M.2 ∙ fr 5 8 _ nd.2 omega omega
-  , ap (λ x. x + P) (dp (key ix 4) 8 _ (mS _ (grind_qf (eqb-refl (key ix 4))))) ∙ rw (ks.0, am) at M.3 ∙ fr 4 8 _ nd.1 omega omega
-  , ap (λ x. x + P) (dp (key ix 4) 8 _ (mS _ (grind_qf (eqb-refl (key ix 4))))) ∙ rw (ks.0, am) at M.4 ∙ fr 4 8 _ nd.1 omega omega )

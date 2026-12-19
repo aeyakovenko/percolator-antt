@@ -1,13 +1,15 @@
 -- NON-VACUITY of `close-run`: at the generated fixture `dbClose` (TradeFx: portfolio 16 long 3.0 and portfolio 18
 -- short 3.0 on market 11 of Dex 10, both legs in slot 0), a full close of 3.0 at the mark satisfies every `CloseAt`
 -- fact together, so tradeClose's steps 1-7 pass there
-from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
-from native.Bool use eqb
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Logic use ◌⊎◌, inl, inr
 from std.Bool use Bool, true, false, cond
 from std.List use List, [], ◌∷◌
 from std.Path use refl, ◌≡◌
 from svm.Account use Db, fld, allOk
 from perc.TradeFx use dbClose, ixClose
+from perc.CoreRefresh use legB
 
 abbrev pub aClose : perc.CoreTrade.TA
 aClose = record { prog = 102 ; D = 10 ; M = 11 ; qty = 3000000 ; exec = 50000000 ; wide = true ; mkts = [ 11 ] ; slot = 500 }
@@ -32,20 +34,119 @@ unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB
 crx-pB = record { pos = omega ; lock = omega ; cap = omega ; ins = omega ; buf = omega ; rp = omega ; sum = omega ; raw = omega ; nt = omega
   ; mfb = omega ; mmb = omega ; imb = omega ; mnb = omega }
 
+-- the fixture's Core portfolios are 16 and 18
+pub crx-pfl : (k : ℕ) → (dbClose k).owner ≡ 102 → native.List.length (dbClose k).bytes ≡ 976 → (k ≡ 16) ⊎ (k ≡ 18)
+crx-pfl k o l = perc.Solvency.bsplit (eqb k 10) (λ e. absurd (let x = rw ((eqb-eq-true_iff _ _).0 e) at l in cc))
+  (λ e. perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw (e, e1) at l in cc))
+  (λ e1. perc.Solvency.bsplit (eqb k 16) (λ e2. inl ((eqb-eq-true_iff _ _).0 e2))
+  (λ e2. perc.Solvency.bsplit (eqb k 18) (λ e3. inr ((eqb-eq-true_iff _ _).0 e3)) (λ e3. absurd (let x = rw (e, e1, e2, e3) at o in cc)))))
+
+pub upto8 : (P : ℕ → Type 0) → P 0 → P 1 → P 2 → P 3 → P 4 → P 5 → P 6 → P 7 → (j : ℕ) → j < 8 → P j
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 zero h = a0
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc zero) h = a1
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc zero)) h = a2
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc zero))) h = a3
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc (suc zero)))) h = a4
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc (suc (suc zero))))) h = a5
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc (suc (suc (suc zero)))))) h = a6
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc (suc (suc (suc (suc zero))))))) h = a7
+upto8 P a0 a1 a2 a3 a4 a5 a6 a7 (suc (suc (suc (suc (suc (suc (suc (suc j)))))))) h = absurd (omega h)
+
+-- both portfolios' margin bookkeeping: header = slot 0's margins, the other slots inactive, all ≤ 2^60
+pub crx-fl16 : perc.MargSum.FlatAt dbClose 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB
+crx-fl16 j h = upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dbClose 16 (legB i)) 0 ≡ false → fld 1 dbClose 16 (legB i + 1) ≡ 0
+    → (fld 8 dbClose 16 (legB i + 72) ≡ 0) × (fld 8 dbClose 16 (legB i + 80) ≡ 0))
+  (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h
+
+pub crx-sb16 : perc.MargTrace.SlotB dbClose 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CloseFwd.BND
+crx-sb16 j h = upto8 (λ i. (fld 8 dbClose 16 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dbClose 16 (legB i + 80) ≤ perc.CloseFwd.BND))
+  (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h
+
+pub crx-sum16 : perc.MargSum.SumAt dbClose 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MargSum.msum perc.LockSum.ssumS perc.LockSum.sslot
+crx-sum16 = (omega, omega)
+
+pub crx-fl18 : perc.MargSum.FlatAt dbClose 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB
+crx-fl18 j h = upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dbClose 18 (legB i)) 0 ≡ false → fld 1 dbClose 18 (legB i + 1) ≡ 0
+    → (fld 8 dbClose 18 (legB i + 72) ≡ 0) × (fld 8 dbClose 18 (legB i + 80) ≡ 0))
+  (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h
+
+pub crx-sb18 : perc.MargTrace.SlotB dbClose 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CloseFwd.BND
+crx-sb18 j h = upto8 (λ i. (fld 8 dbClose 18 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dbClose 18 (legB i + 80) ≤ perc.CloseFwd.BND))
+  (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h
+
+pub crx-sum18 : perc.MargSum.SumAt dbClose 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MargSum.msum perc.LockSum.ssumS perc.LockSum.sslot
+crx-sum18 = (omega, omega)
+
+pub crx-mok : (k : ℕ) → (k ≡ 16) ⊎ (k ≡ 18) → perc.MargTrace.MargOk dbClose k
+crx-mok k (inl e) = rw e ((crx-sum16, crx-fl16), crx-sb16)
+crx-mok k (inr e) = rw e ((crx-sum18, crx-fl18), crx-sb18)
+
+pub crx-mo : perc.MargTrace.MO 102 dbClose
+crx-mo k o l = crx-mok k (crx-pfl k o l)
+
 pub crx-at : perc.CloseRun.CloseAt 102 aClose dbClose 16 18 0 0
 unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CoreRefresh.findLeg perc.CoreRefresh.legHit perc.Showcase.PnlStep.legOn
   perc.CoreTrade.closePre perc.CoreRefresh.settleVG perc.Showcase.PnlStep.lsum perc.Showcase.PnlStep.cnt perc.LockSum.ssumS perc.CoreOwn.cv
   perc.CoreTrade.capOf perc.CoreTrade.redOf perc.CoreLiq.closeCapOk perc.CoreLiq.closeCap allOk
 crx-at = record { kdA = crx-kA ; kdB = crx-kB ; ab = refl ; kAe = refl ; kBe = refl ; ka8 = omega ; kb8 = omega ; k256 = omega
   ; onA = refl ; onB = refl ; nr = λ z. absurd cc ; cp = refl ; pA = crx-pA ; pB = crx-pB ; p2 = record { pos = omega ; cap = omega }
-  ; nbA = refl ; nbB = refl ; roomA = (omega, omega) ; roomB = (omega, omega) ; lA = refl ; lB = refl
-  ; fA = refl ; fB = refl ; sA = refl ; sB = refl ; oir = (omega, omega, omega, omega) ; al = omega ; pL = omega ; pS = omega ; qp = omega
+  ; nbA = refl ; nbB = refl ; mo = crx-mo ; lA = refl ; lB = refl
+  ; fA = refl ; fB = refl ; sA = refl ; sB = refl ; oir = (omega, omega, omega, omega, λ z. omega) ; al = omega ; pL = omega ; pS = omega ; qp = omega
   ; cL = omega ; cS = omega ; rc = (refl, refl) }
 
+-- ==== NON-VACUITY of `close-off-mark`: the same full close of 3.0, filled 1% above the mark (wide: the AMM's quote, no
+-- clamp). Payer = the short (18), spread 1.5, the long (16) is paid; both legs empty, so the payer's IM row holds
+abbrev pub aOff : perc.CoreTrade.TA
+aOff = record { prog = 102 ; D = 10 ; M = 11 ; qty = 3000000 ; exec = 50500000 ; wide = true ; mkts = [ 11 ] ; slot = 500 }
+
+pub crxo-at : perc.CloseRun.CloseAt 102 aOff dbClose 16 18 0 0
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CoreRefresh.findLeg perc.CoreRefresh.legHit perc.Showcase.PnlStep.legOn
+  perc.CoreTrade.closePre perc.CoreRefresh.settleVG perc.Showcase.PnlStep.lsum perc.Showcase.PnlStep.cnt perc.LockSum.ssumS perc.CoreOwn.cv
+  perc.CoreTrade.capOf perc.CoreTrade.redOf perc.CoreLiq.closeCapOk perc.CoreLiq.closeCap allOk
+crxo-at = record { kdA = crx-kA ; kdB = crx-kB ; ab = refl ; kAe = refl ; kBe = refl ; ka8 = omega ; kb8 = omega ; k256 = omega
+  ; onA = refl ; onB = refl ; nr = λ z. absurd cc ; cp = refl ; pA = crx-pA ; pB = crx-pB ; p2 = record { pos = omega ; cap = omega }
+  ; nbA = refl ; nbB = refl ; mo = crx-mo ; lA = refl ; lB = refl
+  ; fA = refl ; fB = refl ; sA = refl ; sB = refl ; oir = (omega, omega, omega, omega, λ z. omega) ; al = omega ; pL = omega ; pS = omega ; qp = omega
+  ; cL = omega ; cS = omega ; rc = (refl, refl) }
+
+-- the settled state's capitals: the payer (18) holds ≥ the spread, the payee (16) has room
+pub crxo-pay : native.Bool.leb 1500000 (fld 8 (perc.CloseRun.closeD7 aOff 16 18 0 0 dbClose) 18 88) ≡ true
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV
+crxo-pay = refl
+
+pub crxo-room : native.Bool.ltb (fld 8 (perc.CloseRun.closeD7 aOff 16 18 0 0 dbClose) 16 88 + 1500000) 18446744073709551616 ≡ true
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV
+crxo-room = refl
+
+pub crxo-im : perc.CloseRun.imRow aOff 16 18 (perc.CloseRun.closeD7 aOff 16 18 0 0 dbClose)
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV perc.CoreTrade.spreadEffects perc.CoreTrade.spreadOn perc.CoreTrade.spreadAmt perc.CoreTrade.imCs allOk perc.CloseRun.imRow perc.CoreLiq.freshAt perc.CoreLiq.legFresh
+crxo-im = refl
+
+pub crxo-amt : perc.CloseRun.spAmt aOff dbClose ≡ 1500000
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CloseRun.spAmt perc.CloseRun.spDiff perc.CoreRefresh.mdc
+crxo-amt = refl
+
+pub crxo-sp : perc.CloseRun.SpreadAt aOff dbClose (perc.CloseRun.closeD7 aOff 16 18 0 0 dbClose) 16 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CloseRun.spDiff perc.CloseRun.spPayer perc.CloseRun.spPayee
+crxo-sp = record { quote = λ z. omega ; mmim = λ z. absurd cc ; pay = rw crxo-amt ((native.Bool.leb-eq-true_iff _ _).0 crxo-pay)
+  ; room = rw crxo-amt ((native.Bool.ltb-eq-true_iff _ _).0 crxo-room) ; im = crxo-im }
+
+pub crxo-close : (post : Db) × (perc.CoreTrade.tradeClose aOff 16 18 dbClose ≡ svm.Account.ok post)
+crxo-close = let R = perc.CloseRun.close-off-mark 102 aOff dbClose 16 18 0 0 crxo-at crxo-sp in (R.0, R.1)
+
 -- so tradeClose's steps 1-7 pass at this state
-pub crx-run : (d7 : Db) × (perc.CoreTrade.tradeClose aClose 16 18 dbClose ≡ perc.CloseRun.closeRest aClose 16 18 0 0 d7) × (fld 8 d7 11 80 ≡ fld 8 dbClose 11 80)
-crx-run = perc.CloseRun.close-run 102 aClose dbClose 16 18 0 0 crx-at
+pub crx-run : (perc.CoreTrade.tradeClose aClose 16 18 dbClose ≡ perc.CloseRun.closeRest aClose 16 18 0 0 (perc.CloseRun.closeD7 aClose 16 18 0 0 dbClose))
+  × (fld 8 (perc.CloseRun.closeD7 aClose 16 18 0 0 dbClose) 11 80 ≡ fld 8 dbClose 11 80) × (fld 8 (perc.CloseRun.closeD7 aClose 16 18 0 0 dbClose) 11 128 ≡ fld 8 dbClose 11 128)
+  × (fld 8 (perc.CloseRun.closeD7 aClose 16 18 0 0 dbClose) 11 136 ≡ fld 8 dbClose 11 136)
+crx-run = let R = perc.CloseRun.close-run 102 aClose dbClose 16 18 0 0 crx-at in (R.0, R.1, R.2, R.3)
 
 -- the fixture's close is at the mark, so the whole close succeeds (`close-at-mark`)
 pub crx-mark : (post : Db) × (perc.CoreTrade.tradeClose aClose 16 18 dbClose ≡ svm.Account.ok post)
 crx-mark = perc.CloseRun.close-at-mark 102 aClose dbClose 16 18 0 0 crx-at (unfold fld svm.Bytes.rd svm.Bytes.byte in refl)
+

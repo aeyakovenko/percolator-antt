@@ -1,0 +1,153 @@
+-- FRONTED DEBT THROUGH OP 23 (the matcher's legs). The matcher CPI leaves every Core account (CoreKept: fdi-ck);
+-- each leg is an open, a close or a netted trade on its own market: on market r it raises U by that trade's
+-- increment (trade-fdi's segD / netD at the leg's start state), on any other market it keeps FDI on r (OthM).
+-- The increment over the op is computed by running the legs forward from the state after the CPI.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff, eqb-eq-false_iff
+from std.Bool use Bool, true, false, cond
+from std.List use List, []
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Db, Ix, key, fld, ok, bind-ok, Res
+from svm.Contract use step-ok
+from perc.CoreOwn use Kinds
+from perc.CoreRefresh use bsp
+from perc.LegTrade use LegW, legw-eq, Tv
+from perc.CoreMatchPost use pick, kinds-eq, chain-kinds, sy
+from perc.CoreLiqPost use ok-inj
+from perc.Showcase.DebtSum use FDI, fdi-up
+from perc.Showcase.DebtTrade use resOr, resor-ok, segD, netD, fdi-eq
+from perc.Showcase.DebtOther use othm-fdi
+
+-- a leg's kernel's increment on market r (0 unless the leg is on r)
+abbrev pub t3D : perc.CoreTrade.TA → ℕ → ℕ → ℕ → Db → ℕ → ℕ
+t3D a A B md d r = cond (eqb a.M r) (cond (eqb md 4) (netD a A B d) (segD d a.M A B)) 0
+
+-- the legs' increments, each at the state its leg starts from
+unfoldable pub legsD : Ix → ℕ → ℕ → Db → ℕ → ℕ
+legsD ix i zero d r = 0
+legsD ix i (suc n) d r = t3D (perc.CoreMatch.legTA ix d i) (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) d r
+  + legsD ix (suc i) n (resOr (perc.CoreMatch.legRun ix i d) d) r
+
+-- op 23's increment: the legs', run from the state the matcher CPI leaves
+abbrev pub matchD : (Ix → Db → Res Db) → Ix → Db → ℕ → ℕ
+matchD mc ix db r = legsD ix 0 (perc.CoreMatch.kM ix) (resOr (svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db) db) r
+
+-- ==== a leg's kernel by its mode
+pub trade3-fdi : (U : ℕ) (a : perc.CoreTrade.TA) (A B md : ℕ) (d e : Db) (r : ℕ) → Kinds a.prog d a.D a.M A → Kinds a.prog d a.D a.M B → eqb A B ≡ false
+  → LegW a.prog d → perc.LegSum.SM a.prog d r
+  → cond (eqb md 4) (perc.CoreTrade.tradeNet a A B d) (cond (eqb md 0) (perc.CoreTrade.tradeOpen a A B d) (perc.CoreTrade.tradeClose a A B d)) ≡ ok e
+  → FDI a.prog U d r → FDI a.prog (U + t3D a A B md d r) e r
+trade3-fdi U a A B md d e r kA kB ab W smr h I0 =
+  let kb = perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1 in
+  bsp (eqb a.M r)
+    (λ z. let mr : a.M ≡ r = (eqb-eq-true_iff _ _).0 z in
+      let I1 : FDI a.prog U d a.M = std.Path.subst (λ m. FDI a.prog U d m) (sym mr) I0 in
+      let G = same (eqb md 4) (eqb md 0) h I1 in
+      let t : t3D a A B md d r ≡ cond (eqb md 4) (netD a A B d) (segD d a.M A B) = unfold t3D in rw z refl in
+      let G2 : FDI a.prog (U + t3D a A B md d r) e a.M = fdi-up a.prog _ _ e a.M (omega t) G in
+      std.Path.subst (λ m. FDI a.prog (U + t3D a A B md d r) e m) mr G2)
+    (λ z. let n : r ≡ a.M → ⊥ = λ x. (eqb-eq-false_iff _ _).0 z (sym x) in
+      let t : t3D a A B md d r ≡ 0 = unfold t3D in rw z refl in
+      fdi-up a.prog U (U + t3D a A B md d r) e r (omega t) (othm-fdi a.prog U d e a.M r (oth (eqb md 4) (eqb md 0) h) n smr I0))
+  where
+    same : (x y : Bool) → cond x (perc.CoreTrade.tradeNet a A B d) (cond y (perc.CoreTrade.tradeOpen a A B d) (perc.CoreTrade.tradeClose a A B d)) ≡ ok e
+      → FDI a.prog U d a.M → FDI a.prog (U + cond x (netD a A B d) (segD d a.M A B)) e a.M
+    same true y h2 I = perc.Showcase.DebtTrade.net-fdi U a A B d e kA kB ab W h2 I
+    same false true h2 I = perc.Showcase.DebtOpen.open-fdi U a A B d e kA kB ab (perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1) W.0.0 h2 I
+    same false false h2 I = perc.Showcase.DebtClose.close-fdi U a A B d e kA kB ab W.0.0 h2 I
+    oth : (x y : Bool) → cond x (perc.CoreTrade.tradeNet a A B d) (cond y (perc.CoreTrade.tradeOpen a A B d) (perc.CoreTrade.tradeClose a A B d)) ≡ ok e
+      → perc.Showcase.DebtOther.OthM d e a.M
+    oth true y h2 = perc.Showcase.DebtOtherOps.net-oth a A B d e kA kB ab (perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1) h2
+    oth false true h2 = perc.Showcase.DebtOtherOps.open-oth a A B d e kA kB ab (perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1) h2
+    oth false false h2 = perc.Showcase.DebtOtherOps.close-oth a A B d e kA kB ab h2
+
+-- the leg's OthM on its own market (for the frames every market r needs)
+pub trade3-oth : (a : perc.CoreTrade.TA) (A B md : ℕ) (d e : Db) → Kinds a.prog d a.D a.M A → Kinds a.prog d a.D a.M B → eqb A B ≡ false
+  → LegW a.prog d
+  → cond (eqb md 4) (perc.CoreTrade.tradeNet a A B d) (cond (eqb md 0) (perc.CoreTrade.tradeOpen a A B d) (perc.CoreTrade.tradeClose a A B d)) ≡ ok e
+  → perc.Showcase.DebtOther.OthM d e a.M
+trade3-oth a A B md d e kA kB ab W h = oth (eqb md 4) (eqb md 0) h
+  where
+    oth : (x y : Bool) → cond x (perc.CoreTrade.tradeNet a A B d) (cond y (perc.CoreTrade.tradeOpen a A B d) (perc.CoreTrade.tradeClose a A B d)) ≡ ok e
+      → perc.Showcase.DebtOther.OthM d e a.M
+    oth true y h2 = perc.Showcase.DebtOtherOps.net-oth a A B d e kA kB ab (perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1) h2
+    oth false true h2 = perc.Showcase.DebtOtherOps.open-oth a A B d e kA kB ab (perc.LegTrade.kb-of a.prog d a.D a.M A kA W.1) h2
+    oth false false h2 = perc.Showcase.DebtOtherOps.close-oth a A B d e kA kB ab h2
+
+-- ==== ONE LEG (a no-write require, then its kernel)
+pub leg-fdi : (U : ℕ) (ix : Ix) (i : ℕ) (d e : Db) (r : ℕ)
+  → Kinds ix.prog d (key ix 0) (perc.CoreMatch.mktL ix i) (key ix 1) → Kinds ix.prog d (key ix 0) (perc.CoreMatch.mktL ix i) (key ix 3)
+  → eqb (key ix 1) (key ix 3) ≡ false → LegW ix.prog d → perc.LegSum.SM ix.prog d r → perc.CoreMatch.legRun ix i d ≡ ok e
+  → FDI ix.prog U d r
+  → FDI ix.prog (U + t3D (perc.CoreMatch.legTA ix d i) (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) d r) e r
+    × perc.LegSum.SM ix.prog e r
+unfolding perc.CoreMatch.legRun
+leg-fdi U ix i d e r kT kL tl W smr h I0 =
+  let b = bind-ok _ _ e h in
+  let e1 : d ≡ b.0 = sym (svm.Contract.apply-nil d) ∙ (step-ok _ [] d b.0 b.1).1 in
+  let x = eqb (perc.CoreMatch.longL ix i) 0 in
+  let K = λ (F : ℕ). Kinds ix.prog b.0 (key ix 0) (perc.CoreMatch.mktL ix i) F in
+  let kT1 : K (key ix 1) = kinds-eq ix.prog d b.0 _ _ _ e1 kT in let kL1 : K (key ix 3) = kinds-eq ix.prog d b.0 _ _ _ e1 kL in
+  let a = perc.CoreMatch.legTA ix d i in
+  let kA = pick {P = K} x _ _ kL1 kT1 in let kB = pick {P = K} x _ _ kT1 kL1 in
+  let W1 = legw-eq ix.prog d b.0 e1 W in
+  let sm1 : perc.LegSum.SM ix.prog b.0 r = rw (← e1) smr in
+  let I1 : FDI ix.prog U b.0 r = fdi-eq ix.prog U d b.0 r e1 I0 in
+  let G = trade3-fdi U a (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) b.0 e r kA kB (nx x) W1 sm1 b.2 I1 in
+  let O = trade3-oth a (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) b.0 e kA kB (nx x) W1 b.2 in
+  let G2 : FDI ix.prog (U + t3D a (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) d r) e r = rw (← e1) at G in
+  (G2, perc.Showcase.DebtOpen.fwd-sm ix.prog b.0 e r (O.own r) (O.len r) (O.mg r) sm1)
+  where
+    nx : (y : Bool) → eqb (cond y (key ix 3) (key ix 1)) (cond y (key ix 1) (key ix 3)) ≡ false
+    nx true = sy (key ix 1) (key ix 3) tl
+    nx false = tl
+
+-- ==== THE LEGS in order
+pub legs-fdi : (U : ℕ) (ix : Ix) (n i : ℕ) (d e : Db) (r : ℕ)
+  → ((j : ℕ) → i ≤ j → j < i + n → Kinds ix.prog d (key ix 0) (perc.CoreMatch.mktL ix j) (key ix 1)
+      × Kinds ix.prog d (key ix 0) (perc.CoreMatch.mktL ix j) (key ix 3))
+  → eqb (key ix 1) (key ix 3) ≡ false → LegW ix.prog d → perc.LegSum.SM ix.prog d r → perc.CoreMatch.legsRun ix i n d ≡ ok e
+  → FDI ix.prog U d r → FDI ix.prog (U + legsD ix i n d r) e r
+unfolding perc.CoreMatch.legsRun legsD
+legs-fdi U ix zero i d e r hk tl W smr h I0 = fdi-up ix.prog U (U + 0) e r omega (fdi-eq ix.prog U d e r (ok-inj d e h) I0)
+legs-fdi U ix (suc n) i d e r hk tl W smr h I0 =
+  let b = bind-ok _ _ e h in
+  let k0 = hk i omega omega in
+  let S = perc.CoreMatchPost.leg-seg ix i {E = Tv} {CE = Tv} {FS = Tv} d b.0 k0.0 k0.1 tl refl refl refl refl refl b.1 in
+  let L = leg-fdi U ix i d b.0 r k0.0 k0.1 tl W smr b.1 I0 in
+  let t = t3D (perc.CoreMatch.legTA ix d i) (perc.CoreMatch.legL ix i) (perc.CoreMatch.legS ix i) (perc.CoreMatch.modeL ix i) d r in
+  let R = legs-fdi (U + t) ix n (suc i) b.0 e r
+    (λ j a c. let kj = hk j (omega a) (omega c) in (chain-kinds S.0 _ _ kj.0, chain-kinds S.0 _ _ kj.1)) tl
+    (perc.LegMatch.leg-w ix i d b.0 k0.0 k0.1 tl W b.1) L.1 b.2 L.0 in
+  let p : resOr (perc.CoreMatch.legRun ix i d) d ≡ b.0 = resor-ok _ d b.0 b.1 in
+  let le : U + t + legsD ix (suc i) n b.0 r ≤ U + (t + legsD ix (suc i) n (resOr (perc.CoreMatch.legRun ix i d) d) r) = rw p omega in
+  fdi-up ix.prog _ _ e r le R
+
+-- ==== OP 23: the head checks, the matcher CPI (it leaves every Core account), the header check, the legs
+pub match-fdi : (mc : Ix → Db → Res Db) (U : ℕ) (ix : Ix) (db post : Db) (r : ℕ)
+  → ((mid : Db) → svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db ≡ ok mid → perc.Buckets.CoreKept ix.prog db mid)
+  → LegW ix.prog db → perc.CoreMatch.tradeWithMatcher mc ix db ≡ ok post → perc.LegSum.SM ix.prog db r
+  → FDI ix.prog U db r → FDI ix.prog (U + matchD mc ix db r) post r
+unfolding perc.CoreMatch.tradeWithMatcher
+match-fdi mc U ix db post r ck W h smr I0 =
+  let b0 = bind-ok _ _ post h in
+  let q0 = step-ok _ [] db b0.0 b0.1 in
+  let e0 : b0.0 ≡ db = sym q0.1 ∙ svm.Contract.apply-nil db in
+  let H = perc.CoreMatchPost.head-m ix db q0.0 in
+  let b1 = bind-ok (svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db) _ post (rw e0 at b0.2) in
+  let c = ck b1.0 b1.1 in
+  let W1 : LegW ix.prog b1.0 = perc.LegTrade.legw-back ix.prog db b1.0 (perc.LegCk.ck-back ix.prog db b1.0 c) (perc.LegCk.ck-all ix.prog db b1.0 c W.0) (perc.LegCk.ck-lk ix.prog db b1.0 c) (perc.LegCk.ck-lam ix.prog db b1.0 c) W in
+  let olr = perc.LegSum.sm-ol ix.prog db r smr in
+  let I1 : FDI ix.prog U b1.0 r = perc.Showcase.DebtLiq.fdi-ck ix.prog U db b1.0 r c olr.0 I0 in
+  let kp = c.0 r olr.0 in
+  let sm1 : perc.LegSum.SM ix.prog b1.0 r = unfold perc.LegSum.SM perc.Global.stateOf in rw (kp.0, kp.1) (unfold perc.LegSum.SM perc.Global.stateOf in smr) in
+  let b2 = bind-ok (svm.Contract.step (perc.CoreMatch.hdrCs ix db b1.0) [] b1.0) _ post b1.2 in
+  let e2 : b1.0 ≡ b2.0 = sym (svm.Contract.apply-nil b1.0) ∙ (step-ok _ [] b1.0 b2.0 b2.1).1 in
+  let np : (perc.CoreMatch.matchCix ix db).prog ≡ ix.prog → ⊥ = unfold perc.CoreMatch.matchCix in H.np in
+  let kk : (F : ℕ) (j : ℕ) → Kinds ix.prog db (key ix 0) (perc.CoreMatch.mktL ix j) F → Kinds ix.prog b2.0 (key ix 0) (perc.CoreMatch.mktL ix j) F
+    = λ F j k. kinds-eq ix.prog b1.0 b2.0 _ _ _ e2 (perc.CoreMatchPost.kinds-cpi mc ix.prog _ db b1.0 _ _ _ b1.1 np k) in
+  let G = legs-fdi U ix (perc.CoreMatch.kM ix) 0 b2.0 post r
+    (λ j a c2. (kk _ j (H.kT j (omega c2)), kk _ j (H.kL j (omega c2)))) H.tl (legw-eq ix.prog b1.0 b2.0 e2 W1) (std.Path.subst (λ x. perc.LegSum.SM ix.prog x r) e2 sm1) b2.2 (fdi-eq ix.prog U b1.0 b2.0 r e2 I1) in
+  let p : resOr (svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db) db ≡ b1.0 = resor-ok _ db b1.0 b1.1 in
+  let le : U + legsD ix 0 (perc.CoreMatch.kM ix) b2.0 r ≤ U + matchD mc ix db r = unfold matchD in rw (p, e2) omega in
+  fdi-up ix.prog _ _ post r le G

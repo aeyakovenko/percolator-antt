@@ -56,9 +56,6 @@ OP_DEPOSIT_BUFFER = 24
 abbrev pub OP_WITHDRAW_BUFFER : ℕ
 OP_WITHDRAW_BUFFER = 25
 
--- Dex (136 B) fields the vault ops touch
-abbrev pub D_vaultBump : ℕ
-D_vaultBump = 5
 abbrev pub D_decimals : ℕ
 D_decimals = 6
 abbrev pub D_vaultPda : ℕ

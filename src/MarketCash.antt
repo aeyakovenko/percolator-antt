@@ -49,10 +49,11 @@ not-mkt-dex core a d l = let x : eqb (length a.bytes) 136 ≡ true = unfold perc
 
 -- a resolve (op 16) or a claim (op 17)
 abbrev pub ResOp : Ix → Type 0
-ResOp ix = (rd 1 ix.ixd 0 ≡ 17) ⊎ ((rd 1 ix.ixd 0 ≡ 16) ⊎ ((rd 1 ix.ixd 0 ≡ 12) × (perc.CoreLiq.modeOf ix ≡ 0)))
+ResOp ix = (rd 1 ix.ixd 0 ≡ 17) ⊎ ((rd 1 ix.ixd 0 ≡ 16) ⊎ (((rd 1 ix.ixd 0 ≡ 12) × (perc.CoreLiq.modeOf ix ≡ 0)) ⊎ (rd 1 ix.ixd 0 ≡ 13)))
 
 -- how a Core op may lower a market `r`: an op 9 / 25 on it signed by that bucket's auth, or a resolve of it
--- (op 16) or a claim on it once resolved (op 17): their sweep writes off `insFronted` and moves balances
+-- (op 16) or a claim on it once resolved (op 17): their sweep writes off `insFronted` and moves balances; a bankrupt
+-- settle (op 12 mode 0, op 13 ClearDeadLeg) draws the buffer
 -- whose bucket has no auth
 abbrev pub MktEsc : Ix → Db → ℕ → Type 0
 MktEsc ix db r = ((r ≡ key ix 1) × ((aO : ℕ) × AuthOp ix aO × (mem (fld 32 db r aO) ix.signers ≡ true)))
@@ -187,7 +188,12 @@ own-mkt core ix db post r (inr (inr (inl w))) pc nt n22 ow l = bsplit (eqb r (ke
     inl (rw rk (w.own M, w.len M, f 4 0 (unfold perc.CoreLife.hdrFree in refl), f 32 M_insuranceAuth (unfold perc.CoreLife.hdrFree in refl), f 32 M_bufferAuth (unfold perc.CoreLife.hdrFree in refl),
       omega (f 8 M_insurance (unfold perc.CoreLife.hdrFree in refl), f 8 360 (unfold perc.CoreLife.hdrFree in refl)), omega (f 8 M_buffer (unfold perc.CoreLife.hdrFree in refl)), omega (w.lam M))))
   (λ e0. inl (rw (w.frame r e0) (mkt-pre.rf (db r))))
-own-mkt core ix db post r (inr (inr (inr (inr T)))) pc nt n22 ow l = tg (chain-mkt ix.prog (key ix 0) r T.ch l)
+own-mkt core ix db post r (inr (inr (inr (inr (inr C))))) pc nt n22 ow l = tc (chain-mkt ix.prog (key ix 0) r C.ch l)
+  where
+    tc : MktR (db r) (post r) ⊎ perc.CoreClearPost.ClrE ix r → MktR (db r) (post r) ⊎ MktEsc ix db r
+    tc (inl c) = inl c
+    tc (inr z) = inr (inr (z, inr (inr (inr C.op))))
+own-mkt core ix db post r (inr (inr (inr (inr (inl T))))) pc nt n22 ow l = tg (chain-mkt ix.prog (key ix 0) r T.ch l)
   where
     tg : MktR (db r) (post r) ⊎ perc.CoreTradePost.TE r → MktR (db r) (post r) ⊎ MktEsc ix db r
     tg (inl c) = inl c
@@ -205,7 +211,7 @@ own-mkt core ix db post r (inr (inr (inr (inl L)))) pc nt n22 ow l = go (chain-m
     go : MktR (db r) (L.mid r) ⊎ perc.CoreLiqPost.LiqE ix r
       → (((L.fee ≡ 0) × (post ≡ L.mid)) ⊎ ((0 < L.fee) × (svm.Cpi.invoke svm.Spl.tokenProgram ix.prog (perc.CoreLiq.feeTransfer ix db L.fee) L.mid ≡ ok post)))
       → MktR (db r) (post r) ⊎ MktEsc ix db r
-    go (inr z) t = inr (inr (z.0, inr (inr (L.op, z.1))))
+    go (inr z) t = inr (inr (z.0, inr (inr (inl (L.op, z.1)))))
     go (inl c) t = inl (mkt-pre.tr (db r) (L.mid r) (post r) c (tk t (c.0 ∙ ow)))
 
 -- WHAT ONE CORE OP (own-data ops included) DOES TO A MARKET `r`
@@ -340,28 +346,3 @@ pub market-cash-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : sv
   → MktR (g.db r) (d.db r) ⊎ svm.Trace.reachHas rc (MktFirst I P (g.db r) r)
 market-cash-trace I P g d rc r o l lp = svm.Trace.watch-reach (perc.Global.world I P) r MktR (MktFirst I P (g.db r) r) mkt-pre g d (mkt-watch I P r (g.db r) o l) lp rc
 
--- COROLLARY: when both bucket auths of the market (as recorded at `g`) are InsuranceModule PDAs, as for an
--- LP's pool, the instruction that drains its cash is an InsuranceModule instruction
-abbrev pub InsPda : perc.Global.Ids → perc.Global.Params → ℕ → Type 0
-InsPda I P k = (P.isPda k ≡ true) × (P.pdaOf k ≡ I.ins)
-
-pub mkt-ins-only : (I : perc.Global.Ids) (P : perc.Global.Params) (a0 : Account) (r : ℕ) (ix : Ix) (d p : Db)
-  → InsPda I P (rd 32 a0.bytes M_insuranceAuth) → InsPda I P (rd 32 a0.bytes M_bufferAuth)
-  → MktFirst I P a0 r ix d p → (ix.prog ≡ I.ins) ⊎ ((cix : Ix) × ResOn I r cix)
-mkt-ins-only I P a0 r ix d p pi pb m = top m.0
-  where
-    top : MktX I P a0 r ix → (ix.prog ≡ I.ins) ⊎ ((cix : Ix) × ResOn I r cix)
-    top (inr c) = inr c
-    top (inl x) = inl (go x (sel x x.4) x.5)
-      where
-        sel : (y : AuthAct I P a0 r ix) → AuthOp y.0 y.1 → InsPda I P (rd 32 a0.bytes y.1)
-        sel y (inl z) = rw z.0 pi
-        sel y (inr z) = rw z.0 pb
-        go : (y : AuthAct I P a0 r ix) → InsPda I P (rd 32 a0.bytes y.1)
-          → (mem (rd 32 a0.bytes y.1) ix.signers ≡ true) ⊎ ((P.isPda (rd 32 a0.bytes y.1) ≡ true) × (P.pdaOf (rd 32 a0.bytes y.1) ≡ ix.prog)) → ix.prog ≡ I.ins
-        go y q (inr z) = sym z.1 ∙ q.1
-        go y q (inl z) =
-          let rp : svm.Trace.regPda (perc.Global.world I P) (rd 32 a0.bytes y.1) ≡ true
-            = unfold svm.Trace.regPda perc.Global.world mem in rw (q.0, q.1) (grind_qf (eqb-refl I.ins)) in
-          let w = svm.Trace.signersOk-pda (perc.Global.world I P) ix.signers _ m.2 rp in
-          absurd (let u : true ≡ false = rw z at w in cc)

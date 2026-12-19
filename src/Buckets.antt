@@ -235,13 +235,6 @@ pub at1-rd8 : (core : ℕ) (db post : Db) (k0 k1 cO tO c : ℕ) → CoreWrite co
   → rd8 c (post k1).bytes ≡ rd8 c (db k1).bytes
 at1-rd8 core db post k0 k1 cO tO c cw d = unfold fld in cw.at1 8 c d
 
-pub at1-cap : (core : ℕ) (db post : Db) (k0 k1 cO tO : ℕ) → CoreWrite core db post k0 k1 cO tO → 96 ≤ cO
-  → capVal (post k1).bytes ≡ capVal (db k1).bytes
-at1-cap core db post k0 k1 cO tO cw c96 =
-  let a : fld 8 post k1 perc.Core.F_cap ≡ fld 8 db k1 perc.Core.F_cap = cw.at1 8 perc.Core.F_cap (inl (omega c96)) in
-  let b : fld 8 post k1 perc.Core.F_lockedMm ≡ fld 8 db k1 perc.Core.F_lockedMm = cw.at1 8 perc.Core.F_lockedMm (inl (omega c96)) in
-  unfold fld in rw (a, b) refl
-
 pub two-kinds : (core : ℕ) (a : Account) → stateOf core true a ≡ true → stateOf core false a ≡ true → ⊥
 unfolding stateOf
 two-kinds core a x y = grind_qf (x, y)
@@ -769,7 +762,8 @@ own-inv3 core ix db post (inl o) pc nt n22 i = own-inv3O core ix db post o pc i
 own-inv3 core ix db post (inr (inl m)) pc nt n22 i = own-inv3M core ix db post m pc i
 own-inv3 core ix db post (inr (inr (inl w))) pc nt n22 i = own-inv3S core ix db post w i
 own-inv3 core ix db post (inr (inr (inr (inl l)))) pc nt n22 i = liq-inv3 core ix db post l pc nt n22 i
-own-inv3 core ix db post (inr (inr (inr (inr t)))) pc nt n22 i = chain-inv3 core ix.prog (key ix 0) t.ch pc i
+own-inv3 core ix db post (inr (inr (inr (inr (inl t))))) pc nt n22 i = chain-inv3 core ix.prog (key ix 0) t.ch pc i
+own-inv3 core ix db post (inr (inr (inr (inr (inr c))))) pc nt n22 i = chain-inv3 core ix.prog (key ix 0) c.ch pc i
 
 -- Core op 23 keeps INV-3: its matcher CPI is a third-party step, then the legs' chain
 pub match-inv3 : (I : perc.Global.Ids) (P : perc.Global.Params) (ix : Ix) (db post : Db) → perc.CoreMatchPost.MPost (perc.Global.matcherOf I P) ix db post

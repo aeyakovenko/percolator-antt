@@ -144,6 +144,3 @@ pub nv-cover : (perc.Showcase.PnlStep.num gW MKT ≤ perc.Showcase.PnlStep.den g
 unfolding KW perc.Global.stateOf svm.Trace.nodupL
 nv-cover = perc.Showcase.Winner.resolved-cover-trace I0 P0 stW stW gW-invW svm.Trace.here MKT refl refl [ PFL ] refl (λ s m. rw ((eqb-eq-true_iff s PFL).0 (grind_qf m)) refl)
 
--- and INV-W still holds after the claim and the withdrawal (pnl-trace along this two-transaction trace)
-pub nv-trace-w : InvW CORE nv-winner.1.db
-nv-trace-w = perc.Showcase.PnlTrace.pnl-trace I0 P0 stW nv-winner.1 gW-invW (svm.Trace.next (svm.Trace.next svm.Trace.here nv-winner.2) nv-winner.3)

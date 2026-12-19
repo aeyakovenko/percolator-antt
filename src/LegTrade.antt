@@ -23,9 +23,6 @@ from perc.CoreLiqPost use ok-inj
 abbrev pub LegAll : ℕ → Db → Type 0
 LegAll core db = Flat core db × ((i : ℕ) → RawI i → LegInv core i db) × ((i : ℕ) → RawE i → LegRev core i db)
 
-pub legall-eq : (core : ℕ) (d e : Db) → d ≡ e → LegAll core d → LegAll core e
-legall-eq core d e p L = rw (← p) L
-
 pub sf : {prog : ℕ} {db : Db} {D M F : ℕ} → Kinds prog db D M F → perc.LegSum.SF prog db F
 sf {prog} {db} {D} {M} {F} k = perc.LegOps.kinds-sf prog db D M F k
 

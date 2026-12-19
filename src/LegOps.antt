@@ -21,35 +21,6 @@ rawi-lo i (inl e) = inl (rw e (refl, refl))
 rawi-lo i (inr (inl e)) = inl (rw e (refl, refl))
 rawi-lo i (inr (inr e)) = inr (rw e (refl, refl))
 
--- the settle writes no slot's active flag, side, key or raw basis
-pub sar-quiet : (i : ℕ) → RawI i → (D M F k slot : ℕ) (v : perc.CoreRefresh.RV) (d : Db) (M2 : ℕ) → eqb D F ≡ false → eqb M F ≡ false
-  → legI i (apply (perc.CoreLiq.sarEffects D M F k slot v) d) F M2 ≡ legI i d F M2
-sar-quiet i ri D M F k slot v d M2 df mf = go (rawi-lo i ri)
-  where
-    go : ((iLo i ≡ 48) × (iW i ≡ 8)) ⊎ ((iLo i ≡ 0) × (iW i ≡ 1)) → legI i (apply (perc.CoreLiq.sarEffects D M F k slot v) d) F M2 ≡ legI i d F M2
-    go (inl x) = legV-quiet _ d F (iLo i) (iW i) M2 (iSide i) (λ j hj. rw (x.0, x.1)
-      (unfold perc.CoreLiq.sarEffects missesAll misses in grind_qf (df, mf) steps 12800000))
-    go (inr x) = legV-quiet _ d F (iLo i) (iW i) M2 (iSide i) (λ j hj. rw (x.0, x.1)
-      (unfold perc.CoreLiq.sarEffects missesAll misses in grind_qf (df, mf) steps 12800000))
-
--- the sync writes margins, locks, the refresh slot and the bankrupt / oracle bytes: no counted field
-pub sync-quiet : (i : ℕ) → RawI i → (d : Db) (M F k slot M2 : ℕ) → eqb M F ≡ false
-  → legI i (apply (perc.CoreLiq.syncEffects d M F k slot) d) F M2 ≡ legI i d F M2
-sync-quiet i ri d M F k slot M2 mf = go (rawi-lo i ri)
-  where
-    go : ((iLo i ≡ 48) × (iW i ≡ 8)) ⊎ ((iLo i ≡ 0) × (iW i ≡ 1)) → legI i (apply (perc.CoreLiq.syncEffects d M F k slot) d) F M2 ≡ legI i d F M2
-    go (inl x) = legV-quiet _ d F (iLo i) (iW i) M2 (iSide i) (λ j hj. rw (x.0, x.1)
-      (unfold perc.CoreLiq.syncEffects missesAll misses in grind_qf mf steps 12800000))
-    go (inr x) = legV-quiet _ d F (iLo i) (iW i) M2 (iSide i) (λ j hj. rw (x.0, x.1)
-      (unfold perc.CoreLiq.syncEffects missesAll misses in grind_qf mf steps 12800000))
-
--- a step that writes only header fields of F (capital, lock, totals: below 144) moves no leg sum
-pub header-quiet : (i : ℕ) (es : List Eff) (d : Db) (F M2 : ℕ) → iLo i + iW i ≤ 104
-  → ((j c w : ℕ) → j < 8 → c + w ≤ 104 → missesAll es F (legB j + c) w ≡ true)
-  → legI i (apply es d) F M2 ≡ legI i d F M2
-header-quiet i es d F M2 l h = legV-quiet es d F (iLo i) (iW i) M2 (iSide i)
-  (λ j hj. (perc.LegSum.zero-off (missesAll es F) (legB j) (h j 0 1 hj omega), h j 1 1 hj omega, h j 16 32 hj omega, h j (iLo i) (iW i) hj l))
-
 -- a slot's value read through `fld` (so `svm.Contract.fx` computes it after writes)
 abbrev pub slotVd : ℕ → ℕ → Db → ℕ → ℕ → ℕ → ℕ → ℕ
 slotVd lo w d F M s j = cond (not (eqb (fld 1 d F (legB j)) 0) && eqb (fld 32 d F (legB j + 16)) M && perc.LegSum.sideSel s (fld 1 d F (legB j + 1)))
@@ -223,7 +194,6 @@ free-quiet i ri d e F j M2 j8 lF h =
 pub ne-len : (d : Db) (a b n m : ℕ) → native.List.length (d a).bytes ≡ n → native.List.length (d b).bytes ≡ m → (n ≡ m → ⊥) → eqb a b ≡ false
 ne-len d a b n m la lb nn = (eqb-eq-false_iff _ _).1 (λ e. nn (sym la ∙ ap (λ x. native.List.length (d x).bytes) e ∙ lb))
 
-
 -- every Core portfolio's flat slot (side 0) holds no raw basis, and every side byte is 0, 1 or 2: what a credit
 -- onto a flat slot and a liquidation's side relies on
 abbrev pub FlatS : Db → ℕ → ℕ → Type 0
@@ -247,9 +217,6 @@ flat-miss core es d p f k o l j hj =
   let ld : native.List.length (d k).bytes ≡ 976 = sym (svm.Contract.apply-length es d k) ∙ l in
   let q = p k od ld j hj in
   flats-eq d (apply es d) k j (svm.Contract.fld-apply-miss es d k (legB j + 1) 1 q.0) (svm.Contract.fld-apply-miss es d k (legB j + 48) 8 q.1) (f k od ld j hj)
-
-pub flat-eq : (core : ℕ) (d e : Db) → d ≡ e → Flat core d → Flat core e
-flat-eq core d e p f = rw (← p) f
 
 -- a step that leaves every 976-byte account as it was keeps Flat
 pub flat-fr : (core : ℕ) (d e : Db) → ((k : ℕ) → (e k).owner ≡ (d k).owner) → ((k : ℕ) → native.List.length (e k).bytes ≡ native.List.length (d k).bytes)
@@ -402,7 +369,6 @@ pub same-step' : (core i : ℕ) (es : List Eff) (d : Db) → above4 es ≡ true 
   → ((k : ℕ) → (d k).owner ≡ core → native.List.length (d k).bytes ≡ 976 → perc.LockSum.LockAt d k → perc.LockSum.LockAt (apply es d) k)
   → Same core i d (apply es d)
 same-step' core i es d a4 nl p m q lkp = same-step core i es d nl p m q a4 lkp
-
 
 -- the settle of F's leg: no counted field, no market total
 pub sar-same : (core i : ℕ) → RawI i → (D M F k slot : ℕ) (v : perc.CoreRefresh.RV) (d : Db)
@@ -707,7 +673,6 @@ debit-mv core i (inr (inr e)) d M F G k rc s k8 mf lF lG lM gf ss le act key sd 
   let r = slot-mv core i es d M F G k k8 (rw e omega) lF lG lM gf fp.0 fp.1 fp.2 fp.3 fp.4 0 z 0 z dl tt (debit-flat core d M F k rc k8 mf lF lM) (debit-a4 d M F k rc) (debit-lk core d M F k rc lM mf) in
   (r.0, rw e (omega r.1), rw e (omega r.2))
 
-
 -- A STEP WRITING ONLY MARKET M, with a known delta of M's total
 pub mkt-mv : (core i : ℕ) (es : List Eff) (d : Db) (M A B : ℕ) → native.List.length (d M).bytes ≡ 464
   → native.List.length (d A).bytes ≡ 976 → native.List.length (d B).bytes ≡ 976
@@ -847,9 +812,6 @@ cap-pos zero oi r h = let c : perc.CoreLiq.closeCap 0 oi r ≡ 0 = unfold perc.C
     bsp (eqb r 0) (λ z. rw z refl) (λ z. rw z (bsp (leb r oi) (λ y. rw y refl) (λ y. rw y (let m0 : 0 * oi ≡ 0 = omega in rw m0 (native.Nat.zero-div r))))) in
   let w : true ≡ false = sym h ∙ rw c refl in absurd cc
 cap-pos (suc x) oi r h = omega
-
-pub ok-right : (xs ys : List (Bool × ℕ)) → allOk (std.List.◌++◌ xs ys) ≡ true → allOk ys ≡ true
-ok-right xs ys h = let e = svm.Contract.allOk-append xs ys in grind_qf (rw e at h)
 
 pub open-pos : (d : Db) (M A B kA kB qty : ℕ) → allOk (perc.CoreTrade.openV d M A B kA kB qty).cs ≡ true
   → (0 < fld 8 d A (legB kA + 48) + (perc.CoreTrade.openV d M A B kA kB qty).addL) × (0 < fld 8 d B (legB kB + 48) + (perc.CoreTrade.openV d M A B kA kB qty).addS)
@@ -1111,7 +1073,6 @@ pub cnt-or : (i : ℕ) → RawI i → (Q : ℕ → ℕ → Type 0) → Q 48 8 �
 cnt-or i (inl e) Q a b = rw e a
 cnt-or i (inr (inl e)) Q a b = rw e a
 cnt-or i (inr (inr e)) Q a b = rw e b
-
 
 -- a debit / credit leaves the slot's in-use byte
 pub debit-flag : (d : Db) (M F k rc : ℕ) → eqb M F ≡ false → fld 1 (apply (perc.CoreLiq.debitEffects d M F k rc) d) F (legB k) ≡ fld 1 d F (legB k)

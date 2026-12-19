@@ -76,56 +76,104 @@ red-pass oi r rl q h1 rp h2 rb qp qc =
   grind_qf ((leb-eq-true_iff _ _).1 qo, (ltb-eq-true_iff _ _).1 rp, (ltb-eq-true_iff _ _).1 r0, c2, (leb-eq-true_iff _ _).1 qc, c4,
     (ltb-eq-true_iff _ _).1 rr.0, (leb-eq-true_iff _ _).1 rr.1, (leb-eq-true_iff _ _).1 rlr)
 
-
--- THE RESIDUAL CLOSE-CAP ROWS of `reduceCs` (rows 4-5; upstream ef1d4c6 runs them only when both remainders
--- are positive): carried as one hypothesis
+-- THE RESIDUAL CLOSE-CAP ROWS (`capCs`, 5803a0d #237): a residual of close cap 0 is refused only while BOTH legs keep
+-- raw; carried as one hypothesis, and discharged outright by a full close of either leg (`rescap-full`)
 abbrev pub ResCap : Db → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → Type 0
 ResCap db M A B kA kB qty redL redS =
-  let oiL = fld 8 db M 208 in let oiS = fld 8 db M 216 in let rML = fld 8 db M 224 in let rMS = fld 8 db M 232 in
-  let rLL = fld 8 db A (perc.CoreRefresh.legB kA + 48) in let rLS = fld 8 db B (perc.CoreRefresh.legB kB + 48) in
-  ((eqb (rLL - redL) 0 || (perc.CoreLiq.closeCapOk (rLL - redL) (oiL - qty) (rML - redL) && ltb 0 (perc.CoreLiq.closeCap (rLL - redL) (oiL - qty) (rML - redL)))) ≡ true)
-  × ((eqb (rLS - redS) 0 || (perc.CoreLiq.closeCapOk (rLS - redS) (oiS - qty) (rMS - redS) && ltb 0 (perc.CoreLiq.closeCap (rLS - redS) (oiS - qty) (rMS - redS)))) ≡ true)
+  let oiL = fld 8 db M 208 - qty in let oiS = fld 8 db M 216 - qty in let rML = fld 8 db M 224 - redL in let rMS = fld 8 db M 232 - redS in
+  let remL = fld 8 db A (perc.CoreRefresh.legB kA + 48) - redL in let remS = fld 8 db B (perc.CoreRefresh.legB kB + 48) - redS in
+  ((eqb remL 0 || eqb remS 0 || (perc.CoreLiq.closeCapOk remL oiL rML && ltb 0 (perc.CoreLiq.closeCap remL oiL rML))) ≡ true)
+  × ((eqb remS 0 || eqb remL 0 || (perc.CoreLiq.closeCapOk remS oiS rMS && ltb 0 (perc.CoreLiq.closeCap remS oiS rMS))) ≡ true)
+
+pub rescap-ok : (db : Db) (M A B kA kB qty redL redS : ℕ) → ResCap db M A B kA kB qty redL redS
+  → allOk (perc.CoreTrade.capCs db M A B kA kB qty redL redS) ≡ true
+unfolding perc.CoreTrade.capCs allOk
+rescap-ok db M A B kA kB qty redL redS rc = grind_qf (rc.0, rc.1)
+
+-- a FULL close of either leg is never refused by the residual rows (the #236 / #237 win)
+pub rescap-full : (db : Db) (M A B kA kB qty redL redS : ℕ)
+  → (fld 8 db A (perc.CoreRefresh.legB kA + 48) - redL ≡ 0) ⊎ (fld 8 db B (perc.CoreRefresh.legB kB + 48) - redS ≡ 0)
+  → ResCap db M A B kA kB qty redL redS
+rescap-full db M A B kA kB qty redL redS (inl z) = rw z (grind_qf)
+rescap-full db M A B kA kB qty redL redS (inr z) = rw z (grind_qf)
+
+-- a close of `qty` equal to the leg's close cap removes the whole leg (the snap)
+pub red-full : (oi r rl q : ℕ) → q ≡ capOf oi r rl → redOf oi r rl q ≡ rl
+unfolding redOf
+red-full oi r rl q e = rw (e, svm.Account.eqb-refl (capOf oi r rl)) refl
+
+-- (a − 1)(b − 1) ≥ 0: a residual of close cap 0 leaves room for its whole leg
+pub dust-room : (a b c : ℕ) → 0 < a → a ≤ c → a * b < c → b ≤ c - a
+dust-room a zero c pa ac h = omega
+dust-room a (suc b) c pa ac h =
+  let e : a * suc b ≡ a * b + a = native.Nat.mul-suc a b in
+  let m : b ≤ b * a = native.Nat.le-mul_of_pos_right {m = a} b pa in
+  let c2 : b * a ≡ a * b = mul_comm b a in
+  omega (e, m, c2, h)
+
+pub cap0-room : (rem oi r : ℕ) → 0 < rem → rem ≤ r → perc.CoreLiq.closeCap rem oi r ≡ 0 → oi ≤ r - rem
+unfolding perc.CoreLiq.closeCap md
+cap0-room rem oi r p le h = bsp (eqb r 0)
+  (λ z. absurd (omega (p, le, (eqb-eq-true_iff _ _).0 z)))
+  (λ z. bsp (leb r oi)
+    (λ y. let h2 : rem ≡ 0 = rw (z, y) at h in absurd (omega (h2, p)))
+    (λ y. let h2 : rem * oi / r ≡ 0 = rw (z, y) at h in
+      let r0 : 0 < r = omega ((eqb-eq-false_iff _ _).0 z) in
+      let lt : rem * oi < 1 * r = (div-lt_iff_lt-mul {k = r} {x = rem * oi} {y = 1} r0).0 (omega h2) in
+      dust-room rem oi r p le (omega lt)))
+
+-- THE APPLIED REDUCTION (`redClr`): between the computed one and the whole leg, and OI ≤ raw still holds after it
+pub clr-facts : (rL red remO oi r : ℕ) → 0 < red → red ≤ rL → rL ≤ r → oi ≤ r - red
+  → (0 < perc.CoreTrade.redClr rL red remO oi (r - red)) × (perc.CoreTrade.redClr rL red remO oi (r - red) ≤ rL)
+    × (oi ≤ r - perc.CoreTrade.redClr rL red remO oi (r - red))
+unfolding perc.CoreTrade.redClr
+clr-facts rL red remO oi r p le lr room =
+  bsp (ltb 0 (rL - red) && eqb remO 0 && eqb (perc.CoreLiq.closeCap (rL - red) oi (r - red)) 0)
+    (λ z. let c0 : perc.CoreLiq.closeCap (rL - red) oi (r - red) ≡ 0 = (eqb-eq-true_iff _ _).0 (grind_qf z) in
+      let pr : 0 < rL - red = (ltb-eq-true_iff _ _).0 (grind_qf z) in
+      let w = cap0-room (rL - red) oi (r - red) pr (omega (lr, le)) c0 in
+      rw z (omega (p, le), omega, omega (w, le, lr)))
+    (λ z. rw z (p, le, room))
 
 -- THE BILATERAL REDUCE's requires all pass: a positive qty within both legs' close caps, OI ≤ raw and each leg ≤
--- its side's raw, and the residual rows
+-- its side's raw, and the residual rows on the computed reductions; the rows on the applied reductions follow
 pub reduce-pass : (db : Db) (M A B kA kB qty : ℕ) →
   let oiL = fld 8 db M 208 in let oiS = fld 8 db M 216 in let rML = fld 8 db M 224 in let rMS = fld 8 db M 232 in
   let rLL = fld 8 db A (perc.CoreRefresh.legB kA + 48) in let rLS = fld 8 db B (perc.CoreRefresh.legB kB + 48) in
   let redL = redOf oiL rML rLL qty in let redS = redOf oiS rMS rLS qty in
   oiL ≤ rML → oiS ≤ rMS → 0 < rLL → rLL ≤ rML → 0 < rLS → rLS ≤ rMS → 0 < qty → qty ≤ capOf oiL rML rLL → qty ≤ capOf oiS rMS rLS
   → ResCap db M A B kA kB qty redL redS
-  → allOk (std.List.◌++◌ (perc.CoreTrade.redOk oiL rML rLL qty) (std.List.◌++◌ (perc.CoreTrade.redOk oiS rMS rLS qty) (perc.CoreTrade.reduceCs db M A B kA kB qty redL redS))) ≡ true
+  → allOk (std.List.◌++◌ (perc.CoreTrade.redOk oiL rML rLL qty) (std.List.◌++◌ (perc.CoreTrade.redOk oiS rMS rLS qty)
+      (std.List.◌++◌ (perc.CoreTrade.capCs db M A B kA kB qty redL redS)
+        (perc.CoreTrade.reduceCs db M A B kA kB qty (perc.CoreTrade.redClr rLL redL (rLS - redS) (oiL - qty) (rML - redL))
+          (perc.CoreTrade.redClr rLS redS (rLL - redL) (oiS - qty) (rMS - redS)))))) ≡ true
 reduce-pass db M A B kA kB qty h1 h2 pL lL pS lS qp cL cS rc =
   let oiL = fld 8 db M 208 in let oiS = fld 8 db M 216 in let rML = fld 8 db M 224 in let rMS = fld 8 db M 232 in
   let rLL = fld 8 db A (perc.CoreRefresh.legB kA + 48) in let rLS = fld 8 db B (perc.CoreRefresh.legB kB + 48) in
   let redL = redOf oiL rML rLL qty in let redS = redOf oiS rMS rLS qty in
+  let aL = perc.CoreTrade.redClr rLL redL (rLS - redS) (oiL - qty) (rML - redL) in
+  let aS = perc.CoreTrade.redClr rLS redS (rLL - redL) (oiS - qty) (rMS - redS) in
   let bL : rML < 2 ^ 64 = svm.Account.fld-lt 8 db M 224 in let bS : rMS < 2 ^ 64 = svm.Account.fld-lt 8 db M 232 in
   let RL = red-pass oiL rML rLL qty h1 pL lL bL qp cL in
   let RS = red-pass oiS rMS rLS qty h2 pS lS bS qp cS in
   let pl = red-pos oiL rML rLL qty pL qp in let ps = red-pos oiS rMS rLS qty pS qp in
   let qoL : qty ≤ oiL = omega (cL, perc.CoreRed.cap-le-oi oiL rML rLL) in let qoS : qty ≤ oiS = omega (cS, perc.CoreRed.cap-le-oi oiS rMS rLS) in
   let mL = perc.CoreRed.red-room oiL rML rLL qty h1 lL qp cL in let mS = perc.CoreRed.red-room oiS rMS rLS qty h2 lS qp cS in
-  let rlm : redL ≤ rML = omega (pl.1, lL) in let rsm : redS ≤ rMS = omega (ps.1, lS) in
-  let C : allOk (perc.CoreTrade.reduceCs db M A B kA kB qty redL redS) ≡ true
-    = unfold perc.CoreTrade.reduceCs allOk in grind_qf ((leb-eq-true_iff _ _).1 qoL, (leb-eq-true_iff _ _).1 qoS, (ltb-eq-true_iff _ _).1 pl.0, (ltb-eq-true_iff _ _).1 ps.0,
-        (leb-eq-true_iff _ _).1 rlm, (leb-eq-true_iff _ _).1 rsm, (leb-eq-true_iff _ _).1 pl.1, (leb-eq-true_iff _ _).1 ps.1,
-        (leb-eq-true_iff _ _).1 mL, (leb-eq-true_iff _ _).1 mS, rc.0, rc.1) in
-  rw (svm.Contract.allOk-append (perc.CoreTrade.redOk oiL rML rLL qty) (std.List.◌++◌ (perc.CoreTrade.redOk oiS rMS rLS qty) (perc.CoreTrade.reduceCs db M A B kA kB qty redL redS)),
-      svm.Contract.allOk-append (perc.CoreTrade.redOk oiS rMS rLS qty) (perc.CoreTrade.reduceCs db M A B kA kB qty redL redS), RL, RS, C) refl
+  let FL = clr-facts rLL redL (rLS - redS) (oiL - qty) rML pl.0 pl.1 lL mL in
+  let FS = clr-facts rLS redS (rLL - redL) (oiS - qty) rMS ps.0 ps.1 lS mS in
+  let rlm : aL ≤ rML = omega (FL.1, lL) in let rsm : aS ≤ rMS = omega (FS.1, lS) in
+  let C : allOk (perc.CoreTrade.reduceCs db M A B kA kB qty aL aS) ≡ true
+    = unfold perc.CoreTrade.reduceCs allOk in grind_qf ((leb-eq-true_iff _ _).1 qoL, (leb-eq-true_iff _ _).1 qoS, (ltb-eq-true_iff _ _).1 FL.0, (ltb-eq-true_iff _ _).1 FS.0,
+        (leb-eq-true_iff _ _).1 rlm, (leb-eq-true_iff _ _).1 rsm, (leb-eq-true_iff _ _).1 FL.1, (leb-eq-true_iff _ _).1 FS.1,
+        (leb-eq-true_iff _ _).1 lL, (leb-eq-true_iff _ _).1 lS, (leb-eq-true_iff _ _).1 FL.2, (leb-eq-true_iff _ _).1 FS.2) in
+  let X = rescap-ok db M A B kA kB qty redL redS rc in
+  rw (svm.Contract.allOk-append (perc.CoreTrade.redOk oiL rML rLL qty) _, svm.Contract.allOk-append (perc.CoreTrade.redOk oiS rMS rLS qty) _,
+      svm.Contract.allOk-append (perc.CoreTrade.capCs db M A B kA kB qty redL redS) _, RL, RS, X, C) refl
 
 -- THE DEBIT's require: a leg that empties needs activeLegs ≥ 1
 pub debit-pass : (db : Db) (M F j rc : ℕ) → 1 ≤ fld 8 db M 288 → allOk (perc.CoreLiq.debitChecks db M F j rc) ≡ true
 unfolding perc.CoreLiq.debitChecks allOk
 debit-pass db M F j rc h = grind_qf ((leb-eq-true_iff _ _).1 h)
-
--- THE SETTLE of a leg whose entry is at the current k index (it was settled this slot): no gain, no loss, so its
--- requires pass
-pub settle-flat-pass : (ab : Bool) (db : Db) (D M F j : ℕ) →
-  let lb = perc.CoreRefresh.legB j in
-  fld 8 db F (lb + 56) ≡ fld 8 db M (cond (eqb (fld 1 db F (lb + 1)) 1) 256 264)
-  → allOk (perc.CoreRefresh.settleVG ab db D M F j).cs ≡ true
-unfolding perc.CoreRefresh.settleVG allOk
-settle-flat-pass ab db D M F j e = rw e (grind_qf (svm.Account.eqb-refl 0))
 
 -- ---- ONE-ACCOUNT BUCKET BOUNDS: a Core account's share of a Dex total is at most the total
 pub one-bucket : (core : ℕ) (mk : Bool) (fv : List ℕ → ℕ) (tO : ℕ) (db : Db) (d s : ℕ) → perc.Buckets.InvB core mk fv tO db
@@ -213,7 +261,7 @@ pub pb-of : (core : ℕ) (db : Db) (D M F j : ℕ) → j < 8
   → perc.Global.isDex core (db D) ≡ true → perc.Global.Member core true db D M → perc.Global.Member core false db D F
   → eqb (fld 1 db F (legB j)) 0 ≡ false → fld 32 db F (legB j + 16) ≡ M → perc.LockSum.LockAt db F
   → fld 8 db F (legB j + 48) ≤ fld 8 db M (cond (eqb (fld 1 db F (legB j + 1)) 1) 224 232)
-  → perc.CoreRefresh.OiR db M → fld 2 db M 6 ≤ 10000 → fld 8 db M 136 ≤ 10000 → fld 8 db M 128 ≤ 10000
+  → perc.CoreRefresh.OiR4 db M → fld 2 db M 6 ≤ 10000 → fld 8 db M 136 ≤ 10000 → fld 8 db M 128 ≤ 10000
   → fld 8 db M 296 ≤ 100000000000000000
   → PB db D M F j
 pb-of core db D M F j j8 ls i3 br c1 dd mM mF act key L rle oir mfb mmb imb mnb = record
@@ -435,7 +483,7 @@ pub refresh-pass : (ab : Bool) (core : ℕ) (db : Db) (D M F j slot : ℕ) → j
   → perc.Global.isDex core (db D) ≡ true → perc.Global.Member core true db D M → perc.Global.Member core false db D F
   → eqb (fld 1 db F (legB j)) 0 ≡ false → fld 32 db F (legB j + 16) ≡ M → perc.LockSum.LockAt db F
   → fld 8 db F (legB j + 48) ≤ fld 8 db M (cond (eqb (fld 1 db F (legB j + 1)) 1) 224 232)
-  → perc.CoreRefresh.OiR db M → fld 2 db M 6 ≤ 10000 → fld 8 db M 136 ≤ 10000 → fld 8 db M 128 ≤ 10000
+  → perc.CoreRefresh.OiR4 db M → fld 2 db M 6 ≤ 10000 → fld 8 db M 136 ≤ 10000 → fld 8 db M 128 ≤ 10000
   → fld 8 db M 296 ≤ 100000000000000000
   → (ab ≡ true) ⊎ ((perc.CoreRefresh.settleVG ab db D M F j).sf ≡ 0) → Room db F
   → allOk (perc.CoreRefresh.refreshVG ab db D M F j slot).cs ≡ true

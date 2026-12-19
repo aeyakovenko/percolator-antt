@@ -9,25 +9,6 @@ from std.Logic use ◌⊎◌, inl, inr
 from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
 from svm.Account use Db, Ix, key, fld, ok, allOk
 
--- ==== AT RESOLUTION (no open legs): the haircut and the fronted debt are bounded by U
--- resolvedNum = min(rp, tp) (`resolveEffects`); with no legs the invariant is rp + U ≥ tp + fronted
-pub haircut-bound : (rp tp fr U : ℕ) → tp + fr ≤ rp + U → (rp ≡ 0) ⊎ (fr ≡ 0) →
-  let num = cond (ltb rp tp) rp tp in
-  (tp - num + fr ≤ U) × (num ≤ tp) × (U ≡ 0 → (num ≡ tp) × (fr ≡ 0)) × (fr ≤ U)
-haircut-bound rp tp fr U inv (inl r0) = perc.CoreRefresh.bsp (ltb rp tp)
-  (λ e. rw e (omega (inv, r0, (native.Bool.ltb-eq-true_iff _ _).0 e), omega ((native.Bool.ltb-eq-true_iff _ _).0 e), λ u. absurd (omega (inv, r0, u, (native.Bool.ltb-eq-true_iff _ _).0 e)), omega (inv, r0)))
-  (λ e. rw e (omega (inv, r0), omega, λ u. (refl, omega (inv, r0, u)), omega (inv, r0)))
-haircut-bound rp tp fr U inv (inr f0) = perc.CoreRefresh.bsp (ltb rp tp)
-  (λ e. rw e (omega (inv, f0, (native.Bool.ltb-eq-true_iff _ _).0 e), omega ((native.Bool.ltb-eq-true_iff _ _).0 e), λ u. absurd (omega (inv, f0, u, (native.Bool.ltb-eq-true_iff _ _).0 e)), omega f0))
-  (λ e. rw e (omega (f0, (native.Bool.ltb-eq-false_iff _ _).0 e), omega, λ u. (refl, f0), omega f0))
-
--- ==== ONE SETTLE (Lean's `compiled_settleAndRefreshLeg_preserves_debt`, model level): the settled leg's signed
--- debt raw·(entry − k) is replaced by what the settle booked: a loss of ceil(raw·(entry − k)/D) paid into
--- realizedPool (or repaying fronted, or burning posPnl, or uncovered: U grows by sf − charge), or a gain of at
--- most floor(raw·(k − entry)/D) added to totalPosPnl. No saturation of the loss quotient (Lean's NoSatLoss).
-abbrev pub DS : ℕ
-DS = perc.CoreRefresh.POS_SCALE * perc.CoreRefresh.K_SCALE
-
 abbrev pub kOf : Db → ℕ → ℕ → ℕ → ℕ
 kOf db M F j = fld 8 db M (cond (eqb (fld 1 db F (perc.CoreRefresh.legB j + 1)) 1) 256 264)
 
@@ -42,63 +23,9 @@ abbrev pub dNeg : Db → ℕ → ℕ → ℕ → ℕ
 dNeg db M F j = cond (actOf db F j && ltb (fld 8 db F (perc.CoreRefresh.legB j + 56)) (kOf db M F j))
   (fld 8 db F (perc.CoreRefresh.legB j + 48) * (kOf db M F j - fld 8 db F (perc.CoreRefresh.legB j + 56))) 0
 
-pub settle-debt : (ab : Bool) (db : Db) (D M F j : ℕ) → allOk (perc.CoreRefresh.settleVG ab db D M F j).cs ≡ true
-  → fld 8 db F (perc.CoreRefresh.legB j + 48) * (fld 8 db F (perc.CoreRefresh.legB j + 56) - kOf db M F j) ≤ perc.CoreRefresh.MAXU * DS
-  → let v = perc.CoreRefresh.settleVG ab db D M F j in
-    v.tp * DS + v.fr * DS + fld 8 db M 176 * DS + dPos db M F j
-      ≤ v.rp * DS + (v.sf - v.bc) * DS + fld 8 db M 192 * DS + fld 8 db M 360 * DS + dNeg db M F j
-unfolding perc.CoreRefresh.settleVG perc.CoreRefresh.mdcSat perc.CoreRefresh.mdSat perc.CoreRefresh.mn allOk
-settle-debt ab db D M F j h ns =
-  let lb = perc.CoreRefresh.legB j in
-  let raw = fld 8 db F (lb + 48) in let entry = fld 8 db F (lb + 56) in let k = kOf db M F j in
-  let cg = perc.Showcase.Debt.ceil-ge raw (entry - k) DS omega in
-  let fg = perc.Showcase.Debt.floor-le raw (k - entry) DS in
-  grind (h, ns, cg, fg, svm.Account.fld-lt 8 db M 192, svm.Account.fld-lt 8 db F (lb + 64)) steps 25600000
-
 -- the realize moves value only among realizedPool, totalPosPnl and fronted, keeping rp − tp − fronted
 pub realize-debt : (db : Db) (M : ℕ) (v : perc.CoreRefresh.SV) → allOk (perc.CoreRefresh.realizeV db M v).cs ≡ true
   → let z = perc.CoreRefresh.realizeV db M v in z.rp + v.tp + v.fr ≡ v.rp + z.tp + z.fr
 unfolding perc.CoreRefresh.realizeV perc.CoreRefresh.mn allOk
 realize-debt db M v h = grind h
 
--- ONE REFRESH STEP OF THE INVARIANT (Lean's compiled_settleAndRefreshLeg_preserves_debt): for any other legs'
--- signed debt Opos − Oneg, FrontedDebtInv before the settle-and-realize of leg j gives it after, with U grown by
--- the step's uncovered shortfall sf − charge, and the leg's debt cleared (its entry is now k)
-pub refresh-debt : (ab : Bool) (db : Db) (D M F j : ℕ) (U Opos Oneg : ℕ)
-  → allOk (perc.CoreRefresh.settleVG ab db D M F j).cs ≡ true
-  → allOk (perc.CoreRefresh.realizeV db M (perc.CoreRefresh.settleVG ab db D M F j)).cs ≡ true
-  → fld 8 db F (perc.CoreRefresh.legB j + 48) * (fld 8 db F (perc.CoreRefresh.legB j + 56) - kOf db M F j) ≤ perc.CoreRefresh.MAXU * DS
-  → (fld 8 db M 192 + fld 8 db M 360) * DS + Oneg + dNeg db M F j ≤ (fld 8 db M 176 + U) * DS + Opos + dPos db M F j
-  → let v = perc.CoreRefresh.settleVG ab db D M F j in let z = perc.CoreRefresh.realizeV db M v in
-    (z.tp + z.fr) * DS + Oneg ≤ (z.rp + (U + (v.sf - v.bc))) * DS + Opos
-refresh-debt ab db D M F j U Opos Oneg h1 h2 ns inv =
-  let v = perc.CoreRefresh.settleVG ab db D M F j in let z = perc.CoreRefresh.realizeV db M v in
-  let S = settle-debt ab db D M F j h1 ns in
-  let Z = realize-debt db M v h2 in
-  let a0 : (z.rp + v.tp + v.fr) * DS ≡ (v.rp + z.tp + z.fr) * DS = ap (λ x. x * DS) Z in
-  omega (S, a0, inv)
-
--- ==== THE RESOLVE STEP (Lean's resolveMarket_winner_haircut_le_uncovered_debt / dispatch_..._fronted_le_...,
--- model level, the debt inequality at the pre-state as the step's premise, as in Lean): the resolution ratio's
--- numerator is min(rp, tp), so the winners' haircut tp − num plus the fronted debt is at most U, and with U = 0
--- the winners are paid in full and nothing was fronted
-pub res-num : (ix : Ix) (db post : Db) → svm.Bytes.rd 1 ix.ixd 0 ≡ 16 → perc.CoreLife.resolveMkt ix db ≡ ok post
-  → fld 8 post (key ix 1) 272 ≡ cond (ltb (fld 8 db (key ix 1) 176) (fld 8 db (key ix 1) 192)) (fld 8 db (key ix 1) 176) (fld 8 db (key ix 1) 192)
-unfolding perc.CoreLife.resolveMkt
-res-num ix db post op h =
-  let R = perc.CoreLife.resolve-post ix db post op h in
-  let q = svm.Contract.step-ok _ _ db post h in
-  let M = key ix 1 in
-  let b : cond (ltb (fld 8 db M 176) (fld 8 db M 192)) (fld 8 db M 176) (fld 8 db M 192) < perc.CoreRefresh.U64
-    = perc.CoreRefresh.bsp (ltb (fld 8 db M 176) (fld 8 db M 192)) (λ e. rw e (svm.Account.fld-lt 8 db M 176)) (λ e. rw e (svm.Account.fld-lt 8 db M 192)) in
-  rw (sym q.1) (unfold perc.CoreLife.resolveEffects in simp (svm.Contract.fx, R.dm, R.md, R.lD, R.lM) (grind b))
-
-pub resolve-haircut : (ix : Ix) (db post : Db) (U : ℕ) → svm.Bytes.rd 1 ix.ixd 0 ≡ 16 → perc.CoreLife.resolveMkt ix db ≡ ok post
-  → fld 8 db (key ix 1) 192 + fld 8 db (key ix 1) 360 ≤ fld 8 db (key ix 1) 176 + U
-  → (fld 8 db (key ix 1) 176 ≡ 0) ⊎ (fld 8 db (key ix 1) 360 ≡ 0)
-  → (fld 8 db (key ix 1) 192 - fld 8 post (key ix 1) 272 + fld 8 db (key ix 1) 360 ≤ U)
-    × (fld 8 post (key ix 1) 272 ≤ fld 8 db (key ix 1) 192)
-    × (U ≡ 0 → (fld 8 post (key ix 1) 272 ≡ fld 8 db (key ix 1) 192) × (fld 8 db (key ix 1) 360 ≡ 0))
-    × (fld 8 db (key ix 1) 360 ≤ U)
-resolve-haircut ix db post U op h inv mx =
-  rw (res-num ix db post op h) (haircut-bound (fld 8 db (key ix 1) 176) (fld 8 db (key ix 1) 192) (fld 8 db (key ix 1) 360) U inv mx)

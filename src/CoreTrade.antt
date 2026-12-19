@@ -98,9 +98,6 @@ premV db M qty exec oiRef =
   let weight = mn (wmul qty POS_SCALE / oiRef) MAX_PREM_WEIGHT_E6 in
   cond (leb cur sample) ((cur + wmul (sample - cur) weight / POS_SCALE) % U64) (wsub cur (wmul (cur - sample) weight / POS_SCALE))
 
-unfoldable pub premEffects : Db → ℕ → ℕ → ℕ → ℕ → List Eff
-premEffects db M qty exec oiRef = cond (premOn db M exec oiRef) [ wfield 8 M 352 (premV db M qty exec oiRef) ] []
-
 -- ---- `postAdlRawAddU64`: the raw basis minted for `q` effective OI on a side (oi, raw)
 unfoldable pub rawAdd : ℕ → ℕ → ℕ → ℕ
 rawAdd q oi raw = cond (eqb raw 0 || eqb oi raw) q (cond (ltb (md q raw oi) q) q (md q raw oi))
@@ -217,16 +214,28 @@ redOk oi rMkt rLeg qty =
   , (eqb qty (capOf oi rMkt rLeg) || eqb oi 0 || eqb rMkt 0 || eqb oi rMkt || mdcOk qty rMkt oi, arithmeticOverflow)
   , (ltb 0 (redOf oi rMkt rLeg qty) && leb (redOf oi rMkt rLeg qty) rLeg && leb (redOf oi rMkt rLeg qty) rMkt, invalidParams) ]
 
--- `bilateralReduceCore`'s requires and market writes
+-- `bilateralReduceCore` (5803a0d, #237): with the computed reductions `redL` / `redS`, a residual of close cap 0 is
+-- refused while the other leg keeps raw too (`capCs`), and folded into its leg's reduction when the other leg
+-- closed in full (`redClr`: the leg is cleared, Op 13's ACTIVE accounting); the requires on the APPLIED
+-- reductions and the leg ≤ side raw require (`reduceCs`). Every row is invalidParams, so their order is immaterial
+-- and the applied-reduction rows are equivalent to upstream's rows on the computed ones plus its final OI row.
+unfoldable pub redClr : ℕ → ℕ → ℕ → ℕ → ℕ → ℕ
+redClr rLeg red remO oi rMkt0 = cond (ltb 0 (rLeg - red) && eqb remO 0 && eqb (closeCap (rLeg - red) oi rMkt0) 0) rLeg red
+
+unfoldable pub capCs : Db → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List (Bool × ℕ)
+capCs db M A B kA kB qty redL redS =
+  let oiL = fld 8 db M 208 - qty in let oiS = fld 8 db M 216 - qty in let rML = fld 8 db M 224 - redL in let rMS = fld 8 db M 232 - redS in
+  let remL = fld 8 db A (legB kA + 48) - redL in let remS = fld 8 db B (legB kB + 48) - redS in
+  [ (eqb remL 0 || eqb remS 0 || (closeCapOk remL oiL rML && ltb 0 (closeCap remL oiL rML)), invalidParams)
+  , (eqb remS 0 || eqb remL 0 || (closeCapOk remS oiS rMS && ltb 0 (closeCap remS oiS rMS)), invalidParams) ]
+
 unfoldable pub reduceCs : Db → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → ℕ → List (Bool × ℕ)
 reduceCs db M A B kA kB qty redL redS =
   let oiL = fld 8 db M 208 in let oiS = fld 8 db M 216 in let rML = fld 8 db M 224 in let rMS = fld 8 db M 232 in
   let rLL = fld 8 db A (legB kA + 48) in let rLS = fld 8 db B (legB kB + 48) in
   [ (leb qty oiL && leb qty oiS && ltb 0 redL && ltb 0 redS && leb redL rML && leb redS rMS, invalidParams)
-  , (leb redL rLL && leb redS rLS, invalidParams)
-  , (leb (oiL - qty) (rML - redL) && leb (oiS - qty) (rMS - redS), invalidParams)
-  , (eqb (rLL - redL) 0 || (closeCapOk (rLL - redL) (oiL - qty) (rML - redL) && ltb 0 (closeCap (rLL - redL) (oiL - qty) (rML - redL))), invalidParams)
-  , (eqb (rLS - redS) 0 || (closeCapOk (rLS - redS) (oiS - qty) (rMS - redS) && ltb 0 (closeCap (rLS - redS) (oiS - qty) (rMS - redS))), invalidParams) ]
+  , (leb redL rLL && leb redS rLS && leb rLL rML && leb rLS rMS, invalidParams)
+  , (leb (oiL - qty) (rML - redL) && leb (oiS - qty) (rMS - redS), invalidParams) ]
 
 unfoldable pub reduceMkt : Db → ℕ → ℕ → ℕ → ℕ → List Eff
 reduceMkt db M qty redL redS =
@@ -250,8 +259,11 @@ tradeClose a A B d0 =
   bind (step uB.cs (sarEffects D M B kB a.slot uB) d1) (λ d2.
   let oiL = fld 8 d2 M 208 in let oiS = fld 8 d2 M 216 in let rML = fld 8 d2 M 224 in let rMS = fld 8 d2 M 232 in
   let rLL = fld 8 d2 A (legB kA + 48) in let rLS = fld 8 d2 B (legB kB + 48) in
-  let redL = redOf oiL rML rLL a.qty in let redS = redOf oiS rMS rLS a.qty in
-  bind (step (std.List.◌++◌ (redOk oiL rML rLL a.qty) (std.List.◌++◌ (redOk oiS rMS rLS a.qty) (reduceCs d2 M A B kA kB a.qty redL redS)))
+  let redL0 = redOf oiL rML rLL a.qty in let redS0 = redOf oiS rMS rLS a.qty in
+  let redL = redClr rLL redL0 (rLS - redS0) (oiL - a.qty) (rML - redL0) in
+  let redS = redClr rLS redS0 (rLL - redL0) (oiS - a.qty) (rMS - redS0) in
+  bind (step (std.List.◌++◌ (redOk oiL rML rLL a.qty) (std.List.◌++◌ (redOk oiS rMS rLS a.qty)
+               (std.List.◌++◌ (capCs d2 M A B kA kB a.qty redL0 redS0) (reduceCs d2 M A B kA kB a.qty redL redS))))
              (reduceMkt d2 M a.qty redL redS) d2) (λ d3.
   bind (step (debitChecks d3 M A kA redL) (debitEffects d3 M A kA redL) d3) (λ d4.
   bind (syncStep M A kA a.slot d4) (λ d5.

@@ -1,0 +1,326 @@
+-- FRONTED DEBT through a CLOSE (op 11 mode 1): the two settles grow U by their uncovered shortfall and saturation
+-- excess; the market's reduce lowers the k mass by kL·redL + kS·redS, the two debits lower Σ raw·entry by
+-- redL·entry_A + redS·entry_B, and both legs sit at entry = k (just settled), so FDI holds after the op.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌*◌, ◌<◌, ◌≤◌
+from svm.Bytes use rd
+from native.Bool use leb, ltb, eqb, eqb-eq-true_iff, eqb-eq-false_iff, leb-eq-true_iff, ltb-eq-true_iff
+from std.Bool use Bool, true, false, cond, ◌&&◌, ◌||◌, not
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Db, fld, mem, allOk, ok, bind-ok
+from svm.Contract use Eff, apply, step-ok, missesAll, misses
+from perc.CoreRefresh use legB, bsp
+from perc.CoreOwn use Kinds
+from perc.LegSum use legI, iLo, iW, iSide, iTot, Op2
+from perc.LegOps use RawI, Same, Mv, same-trans, same-eq, sar-same, sync-same, spread-same, free-same, mv-same, mv-trans, mv-cast, mv-swap,
+  mv-op2, debit-mv, debit-fp, reduce-mv, dbUp, dbDn, rdUp
+from perc.Showcase.PnlStep use flp, sar-frame, close-live
+from perc.LegOps use Flat
+from perc.LegClose use Keep, keep-eq, keep-trans, keep-sar, OL, ol-trans, ol-same, ol-mv
+from perc.Showcase.DebtSum use FDI, FDIs, fdis-start, fdis-end, fdis-same, fdis-sar-any, fdis-mkt, fdis-debit, satOf
+from perc.Showcase.DebtOpen use fdis-eq, fwd-sm
+from perc.LegSum use SF, SM
+
+pub free-frame : (d e : Db) (F j k : ℕ) → perc.CoreLiq.freeStep F j d ≡ ok e → eqb k F ≡ false → e k ≡ d k
+free-frame d e F j k h n =
+  let fl = not (eqb (fld 1 d F (legB j)) 0) && eqb (fld 1 d F (legB j + 1)) 0 && eqb (fld 8 d F (legB j + 48)) 0
+        && eqb (fld 8 d F (legB j + 64)) 0 && eqb (fld 8 d F (legB j + 96)) 0 in
+  let h1 : cond fl (svm.Contract.step [] (perc.CoreRefresh.zeroLeg F (legB j)) d) (ok d) ≡ ok e = unfold perc.CoreLiq.freeStep in h in
+  bsp fl
+    (λ z. let q = step-ok [] (perc.CoreRefresh.zeroLeg F (legB j)) d e (rw z at h1) in
+      rw (← q.1) (svm.Contract.apply-frame _ d k (unfold perc.CoreRefresh.zeroLeg svm.Contract.foot svm.Contract.effKey mem in grind_qf n)))
+    (λ z. sym (ap (λ x. x k) (perc.CoreLiqPost.ok-inj d e (rw z at h1))))
+
+pub close-fdi : (U : ℕ) (a : perc.CoreTrade.TA) (A B : ℕ) (db post : Db)
+  → Kinds a.prog db a.D a.M A → Kinds a.prog db a.D a.M B → eqb A B ≡ false → Flat a.prog db
+  → perc.CoreTrade.tradeClose a A B db ≡ ok post → FDI a.prog U db a.M
+  → FDI a.prog (U + (perc.Showcase.DebtSum.satP db a.M A (fld 8 db a.M 8) + perc.Showcase.DebtSum.satP db a.M B (fld 8 db a.M 8))) post a.M
+unfolding perc.CoreTrade.tradeClose
+close-fdi U a A B db post kA0 kB0 ab fl0 h I0 =
+  let i : ℕ = 0 in let ri : RawI i = inl refl in
+  let P = a.prog in let D = a.D in let M = a.M in let mid = fld 8 db M 8 in
+  let kA = perc.CoreRefresh.findLeg db A mid in let kB = perc.CoreRefresh.findLeg db B mid in
+  let ba : eqb B A ≡ false = flp ab in
+  let nAB : A ≡ B → ⊥ = (eqb-eq-false_iff _ _).0 ab in
+  let nBA : B ≡ A → ⊥ = (eqb-eq-false_iff _ _).0 ba in
+  let mA : A ≡ M → ⊥ = λ x. (eqb-eq-false_iff _ _).0 kA0.mf (sym x) in
+  let mB : B ≡ M → ⊥ = λ x. (eqb-eq-false_iff _ _).0 kB0.mf (sym x) in
+  let uA = perc.CoreRefresh.refreshVG false db D M A kA a.slot in
+  -- 1. A's settle (the close's requires sit in front of it)
+  let b1 = bind-ok _ _ post h in
+  let q1 = step-ok _ _ db b1.0 b1.1 in
+  let a1 : (allOk (perc.CoreTrade.closePre a A B db) && allOk uA.cs) ≡ true = rw (svm.Contract.allOk-append _ uA.cs) at q1.0 in
+  let pre : allOk (perc.CoreTrade.closePre a A B db) ≡ true = grind_qf a1 in
+  let cp : ((ltb kA 8 && ltb kB 8) ≡ true) × (eqb (fld 32 db A (legB kA + 16)) M ≡ true) × (eqb (fld 32 db B (legB kB + 16)) M ≡ true)
+      × ((eqb (fld 1 db A (legB kA + 1)) 1 && eqb (fld 1 db B (legB kB + 1)) 2) ≡ true)
+    = unfold perc.CoreTrade.closePre allOk in grind_qf pre in
+  let k8A : kA < 8 = (ltb-eq-true_iff _ _).0 (grind_qf cp.0) in
+  let k8B : kB < 8 = (ltb-eq-true_iff _ _).0 (grind_qf cp.0) in
+  let CL = close-live a A B db pre in
+  let onA : (not (eqb (fld 1 db A (legB kA)) 0) && eqb (fld 32 db A (legB kA + 16)) M) ≡ true = unfold perc.Showcase.PnlStep.legOn in CL.0 in
+  let onB : (not (eqb (fld 1 db B (legB kB)) 0) && eqb (fld 32 db B (legB kB + 16)) M) ≡ true = unfold perc.Showcase.PnlStep.legOn in CL.1 in
+  let actA : eqb (fld 1 db A (legB kA)) 0 ≡ false = grind_qf onA in
+  let actB : eqb (fld 1 db B (legB kB)) 0 ≡ false = grind_qf onB in
+  let keyA : fld 32 db A (legB kA + 16) ≡ M = (eqb-eq-true_iff _ _).0 cp.1 in
+  let keyB : fld 32 db B (legB kB + 16) ≡ M = (eqb-eq-true_iff _ _).0 cp.2 in
+  let sdA : fld 1 db A (legB kA + 1) ≡ 1 = (eqb-eq-true_iff _ _).0 (grind_qf cp.3) in
+  let sdB : fld 1 db B (legB kB + 1) ≡ 2 = (eqb-eq-true_iff _ _).0 (grind_qf cp.3) in
+  let d1 = b1.0 in
+  let s1 : Same P i db d1 = same-trans P i db _ d1 (sar-same P i ri D M A kA a.slot uA db kA0.lD kA0.lM kA0.lF (perc.LockSum.sar-lk false D M A kA a.slot db k8A kA0.lF kA0.df kA0.mf actA (grind_qf a1))) (same-eq P i _ d1 q1.1) in
+  let o1 = ol-same P i db d1 s1 in
+  let KA1 = keep-sar D M A kA a.slot uA db d1 A kA (flp kA0.df) (flp kA0.mf) q1.1 in
+  let KB1 = keep-sar D M A kA a.slot uA db d1 B kB (flp kB0.df) (flp kB0.mf) q1.1 in
+  -- 2. B's settle
+  let uB = perc.CoreRefresh.refreshVG false d1 D M B kB a.slot in
+  let b2 = bind-ok _ _ post b1.2 in
+  let q2 = step-ok _ _ d1 b2.0 b2.1 in
+  let d2 = b2.0 in
+  let s2 = same-trans P i d1 _ d2 (sar-same P i ri D M B kB a.slot uB d1 (o1.1 D ∙ kA0.lD) (o1.1 M ∙ kA0.lM) (o1.1 B ∙ kB0.lF) (perc.LockSum.sar-lk false D M B kB a.slot d1 k8B (o1.1 B ∙ kB0.lF) kB0.df kB0.mf (rw KB1.a actB) q2.0)) (same-eq P i _ d2 q2.1) in
+  let KA2 = keep-trans db d1 d2 A kA KA1 (keep-sar D M B kB a.slot uB d1 d2 A kA (flp kA0.df) (flp kA0.mf) q2.1) in
+  let KB2 = keep-trans db d1 d2 B kB KB1 (keep-sar D M B kB a.slot uB d1 d2 B kB (flp kB0.df) (flp kB0.mf) q2.1) in
+  let s02 = same-trans P i db d1 d2 s1 s2 in
+  let m02 = mv-same P i db d2 M A B kA0.lF kB0.lF kA0.oF kB0.oF kA0.oM kA0.lM s02 in
+  let o2 = ol-same P i db d2 s02 in
+  -- 3. the market's reduce
+  let redL0 = perc.CoreTrade.redOf (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (legB kA + 48)) a.qty in
+  let redS0 = perc.CoreTrade.redOf (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (legB kB + 48)) a.qty in
+  let redL = perc.CoreTrade.redClr (fld 8 d2 A (legB kA + 48)) redL0 (fld 8 d2 B (legB kB + 48) - redS0) (fld 8 d2 M 208 - a.qty) (fld 8 d2 M 224 - redL0) in
+  let redS = perc.CoreTrade.redClr (fld 8 d2 B (legB kB + 48)) redS0 (fld 8 d2 A (legB kA + 48) - redL0) (fld 8 d2 M 216 - a.qty) (fld 8 d2 M 232 - redS0) in
+  let RA = perc.CoreTrade.redOk (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (legB kA + 48)) a.qty in
+  let RB = perc.CoreTrade.redOk (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (legB kB + 48)) a.qty in
+  let RX = perc.CoreTrade.capCs d2 M A B kA kB a.qty redL0 redS0 in
+  let RC = perc.CoreTrade.reduceCs d2 M A B kA kB a.qty redL redS in
+  let e3 = perc.CoreTrade.reduceMkt d2 M a.qty redL redS in
+  let b3 = bind-ok (svm.Contract.step (std.List.◌++◌ RA (std.List.◌++◌ RB (std.List.◌++◌ RX RC))) e3 d2) _ post b2.2 in
+  let q3 = step-ok _ _ d2 b3.0 b3.1 in
+  let d3 = b3.0 in
+  let c3a = rw (svm.Contract.allOk-append RA (std.List.◌++◌ RB (std.List.◌++◌ RX RC))) at q3.0 in
+  let c3b = rw (svm.Contract.allOk-append RB (std.List.◌++◌ RX RC), svm.Contract.allOk-append RX RC) at c3a in
+  let c3 : allOk RC ≡ true = grind_qf c3b in
+  let rc : (leb redL (fld 8 d2 M 224) ≡ true) × (leb redS (fld 8 d2 M 232) ≡ true)
+      × (leb redL (fld 8 d2 A (legB kA + 48)) ≡ true) × (leb redS (fld 8 d2 B (legB kB + 48)) ≡ true)
+    = unfold perc.CoreTrade.reduceCs allOk in grind_qf c3 in
+  let r3 = reduce-mv P i ri d2 M A B a.qty redL redS (o2.1 M ∙ kA0.lM) (o2.1 A ∙ kA0.lF) (o2.1 B ∙ kB0.lF) (le rc.0) (le rc.1) in
+  let m23 = mv-cast P i d2 _ d3 M A B r3.0 q3.1 in
+  let o3 = ol-trans db d2 d3 o2 (ol-mv P i d2 d3 M A B m23.0) in
+  let ft3 : (k : ℕ) → (k ≡ M → ⊥) → d3 k ≡ d2 k = λ k n. sym (ap (λ x. x k) q3.1) ∙ svm.Contract.apply-frame e3 d2 k
+    (unfold perc.CoreTrade.reduceMkt svm.Contract.foot svm.Contract.effKey mem in grind_qf ((eqb-eq-false_iff _ _).1 n)) in
+  let KA3 = keep-trans db d2 d3 A kA KA2 (keep-eq d2 d3 A kA (ft3 A mA)) in
+  let KB3 = keep-trans db d2 d3 B kB KB2 (keep-eq d2 d3 B kB (ft3 B mB)) in
+  -- 4. A's debit
+  let e4 = perc.CoreLiq.debitEffects d3 M A kA redL in
+  let b4 = bind-ok (svm.Contract.step (perc.CoreLiq.debitChecks d3 M A kA redL) e4 d3) _ post b3.2 in
+  let q4 = step-ok _ _ d3 b4.0 b4.1 in
+  let d4 = b4.0 in
+  let keyA3 : fld 32 d3 A (legB kA + 16) ≡ M = KA3.k ∙ keyA in
+  let r4 = debit-mv P i ri d3 M A B kA redL 1 k8A kA0.mf (o3.1 A ∙ kA0.lF) (o3.1 B ∙ kB0.lF) (o3.1 M ∙ kA0.lM) nBA (inl refl)
+    (omega (le rc.2, KA2.r, KA3.r)) (rw KA3.a actA) keyA3 (KA3.s ∙ sdA) q4.0 in
+  let m34 = mv-cast P i d3 _ d4 M A B r4.0 q4.1 in
+  let o4 = ol-trans db d3 d4 o3 (ol-mv P i d3 d4 M A B m34.0) in
+  let fp4 = debit-fp d3 M A kA redL kA0.mf keyA3 in
+  let ft4 : d4 B ≡ d3 B = sym (ap (λ z. z B) q4.1) ∙ svm.Contract.apply-frame e4 d3 B (fp4.0 B nBA mB) in
+  -- A's sync
+  let b5 = bind-ok (perc.CoreLiq.syncStep M A kA a.slot d4) _ post b4.2 in
+  let q5 = step-ok (perc.CoreLiq.syncChecks d4 M A kA) (perc.CoreLiq.syncEffects d4 M A kA a.slot) d4 b5.0 (unfold perc.CoreLiq.syncStep in b5.1) in
+  let d5 = b5.0 in
+  let s45 = same-trans P i d4 _ d5 (sync-same P i ri d4 M A kA a.slot (o4.1 A ∙ kA0.lF) (perc.LockSum.sync-lockat d4 M A kA a.slot k8A (o4.1 A ∙ kA0.lF) kA0.mf (rw (sym (ap (λ x. fld 1 x A (legB kA)) q4.1) ∙ perc.LegOps.debit-flag d3 M A kA redL kA0.mf ∙ KA3.a) actA) q5.0)) (same-eq P i _ d5 q5.1) in
+  let m45 = mv-same P i d4 d5 M A B (o4.1 A ∙ kA0.lF) (o4.1 B ∙ kB0.lF) (o4.0 A ∙ kA0.oF) (o4.0 B ∙ kB0.oF) (o4.0 M ∙ kA0.oM) (o4.1 M ∙ kA0.lM) s45 in
+  let o5 = ol-trans db d4 d5 o4 (ol-same P i d4 d5 s45) in
+  let ft5 : d5 B ≡ d4 B = sym (ap (λ z. z B) q5.1) ∙ svm.Contract.apply-frame _ d4 B
+    (unfold perc.CoreLiq.syncEffects svm.Contract.foot svm.Contract.effKey mem in grind_qf ba) in
+  let KB5 = keep-trans db d3 d5 B kB KB3 (keep-eq d3 d5 B kB (ft5 ∙ ft4)) in
+  -- 5. B's debit
+  let e6 = perc.CoreLiq.debitEffects d5 M B kB redS in
+  let b6 = bind-ok (svm.Contract.step (perc.CoreLiq.debitChecks d5 M B kB redS) e6 d5) _ post b5.2 in
+  let q6 = step-ok _ _ d5 b6.0 b6.1 in
+  let d6 = b6.0 in
+  let r6 = debit-mv P i ri d5 M B A kB redS 2 k8B kB0.mf (o5.1 B ∙ kB0.lF) (o5.1 A ∙ kA0.lF) (o5.1 M ∙ kA0.lM) nAB (inr refl)
+    (omega (le rc.3, KB2.r, KB5.r)) (rw KB5.a actB) (KB5.k ∙ keyB) (KB5.s ∙ sdB) q6.0 in
+  let m56 = mv-cast P i d5 _ d6 M B A r6.0 q6.1 in
+  let m56s = mv-swap P i d5 d6 M B A m56.0 in
+  let o6 = ol-trans db d5 d6 o5 (ol-mv P i d5 d6 M A B m56s.0) in
+  -- B's sync
+  let b7 = bind-ok (perc.CoreLiq.syncStep M B kB a.slot d6) _ post b6.2 in
+  let q7 = step-ok (perc.CoreLiq.syncChecks d6 M B kB) (perc.CoreLiq.syncEffects d6 M B kB a.slot) d6 b7.0 (unfold perc.CoreLiq.syncStep in b7.1) in
+  let d7 = b7.0 in
+  let s67 = same-trans P i d6 _ d7 (sync-same P i ri d6 M B kB a.slot (o6.1 B ∙ kB0.lF) (perc.LockSum.sync-lockat d6 M B kB a.slot k8B (o6.1 B ∙ kB0.lF) kB0.mf (rw (sym (ap (λ x. fld 1 x B (legB kB)) q6.1) ∙ perc.LegOps.debit-flag d5 M B kB redS kB0.mf ∙ KB5.a) actB) q7.0)) (same-eq P i _ d7 q7.1) in
+  let o7 = ol-trans db d6 d7 o6 (ol-same P i d6 d7 s67) in
+  -- 6. the spread
+  let b8 = bind-ok (perc.CoreTrade.spreadStep M B A a.qty a.exec (not a.wide) d7) _ post b7.2 in
+  let q8 = step-ok (perc.CoreTrade.spreadChecks d7 M B A a.qty a.exec (not a.wide)) (perc.CoreTrade.spreadEffects d7 M B A a.qty a.exec) d7 b8.0
+      (unfold perc.CoreTrade.spreadStep in b8.1) in
+  let d8 = b8.0 in
+  let s78 = same-trans P i d7 _ d8 (spread-same P i ri d7 M B A a.qty a.exec (o7.1 B ∙ kB0.lF) (o7.1 A ∙ kA0.lF)) (same-eq P i _ d8 q8.1) in
+  let o8 = ol-trans db d7 d8 o7 (ol-same P i d7 d8 s78) in
+  -- 7. the payer's IM check (no writes)
+  let b9 = bind-ok (svm.Contract.step (cond (eqb a.exec 0 || eqb a.exec (fld 8 d8 M 80)) [] (perc.CoreTrade.imCs a.prog a.mkts d8 (cond (ltb (fld 8 d8 M 80) a.exec) B A) a.slot)) [] d8)
+      _ post b8.2 in
+  let q9 = step-ok _ [] d8 b9.0 b9.1 in
+  let d9 = b9.0 in
+  let s89 = same-eq P i d8 d9 (sym (svm.Contract.apply-nil d8) ∙ q9.1) in
+  let o9 = ol-trans db d8 d9 o8 (ol-same P i d8 d9 s89) in
+  -- 8. the frees
+  let b10 = bind-ok (perc.CoreLiq.freeStep A kA d9) _ post b9.2 in
+  let d10 = b10.0 in
+  let s9a = free-same P i ri d9 d10 A kA k8A (o9.1 A ∙ kA0.lF) b10.1 in
+  let o10 = ol-trans db d9 d10 o9 (ol-same P i d9 d10 s9a) in
+  let s10p = free-same P i ri d10 post B kB k8B (o10.1 B ∙ kB0.lF) b10.2 in
+  let s6p = same-trans P i d6 d7 post s67 (same-trans P i d7 d8 post s78 (same-trans P i d8 d9 post s89 (same-trans P i d9 d10 post s9a s10p))) in
+  let m6p = mv-same P i d6 post M A B (o6.1 A ∙ kA0.lF) (o6.1 B ∙ kB0.lF) (o6.0 A ∙ kA0.oF) (o6.0 B ∙ kB0.oF) (o6.0 M ∙ kA0.oM) (o6.1 M ∙ kA0.lM) s6p in
+  -- ==== FDI along the stages
+  let F0 = fdis-start P U db M I0 in
+  let smM : SM P db M = perc.LegOps.kinds-sm P db D M A kA0 in
+  -- 1. A's settle
+  let hcA : allOk uA.cs ≡ true = grind_qf only (a1) in
+  let F1' = fdis-sar-any P U false db D M A kA a.slot 0 0 F0 (perc.LegOps.kinds-sf P db D M A kA0) k8A actA keyA ((fl0 A kA0.oF kA0.lF kA k8A).1)
+      kA0.dm kA0.df kA0.mf kA0.lD kA0.lM hcA in
+  let xA = (perc.CoreRefresh.settleVG false db D M A kA).sf - (perc.CoreRefresh.settleVG false db D M A kA).bc + satOf db M A kA in
+  let F1 = fdis-eq P (U + xA) _ d1 M 0 0 q1.1 F1' in
+  -- 2. B's settle
+  let s1b : Same P 0 db d1 = s1 in
+  let fl1 : Flat P d1 = s1.fz fl0 in
+  let sfB1 : SF P d1 B = perc.LegRev.fwd-of P db d1 s1.own s1.len s1.mg B (perc.LegOps.kinds-sf P db D M B kB0) in
+  let F2' = fdis-sar-any P (U + xA) false d1 D M B kB a.slot 0 0 F1 sfB1 k8B (rw KB1.a actB) (KB1.k ∙ keyB) ((fl1 B (o1.0 B ∙ kB0.oF) (o1.1 B ∙ kB0.lF) kB k8B).1)
+      kB0.dm kB0.df kB0.mf (o1.1 D ∙ kA0.lD) (o1.1 M ∙ kA0.lM) q2.0 in
+  let xB = (perc.CoreRefresh.settleVG false d1 D M B kB).sf - (perc.CoreRefresh.settleVG false d1 D M B kB).bc + satOf d1 M B kB in
+  let Vu = U + xA + xB in
+  let F2 = fdis-eq P Vu _ d2 M 0 0 q2.1 F2' in
+  -- 3. the market's reduce
+  let a43 : perc.LegOps.above4 e3 ≡ true = unfold perc.CoreTrade.reduceMkt perc.LegOps.above4 in refl in
+  let own3 : (k : ℕ) → (d3 k).owner ≡ (d2 k).owner = λ k. rw (← q3.1) (svm.Contract.apply-owner e3 d2 k) in
+  let len3 : (k : ℕ) → native.List.length (d3 k).bytes ≡ native.List.length (d2 k).bytes = λ k. rw (← q3.1) (svm.Contract.apply-length e3 d2 k) in
+  let mg3 : (k : ℕ) → fld 4 d3 k 0 ≡ fld 4 d2 k 0 = λ k. rw (← q3.1) (perc.LegOps.mg-of e3 d2 a43 k) in
+  let lM2 : native.List.length (d2 M).bytes ≡ 464 = o2.1 M ∙ kA0.lM in
+  let nM2 : (k : ℕ) → SF P d2 k → (k ≡ M → ⊥) = λ k sk x. let l = (perc.LegSum.sf-ol P d2 k sk).1 in let z : 976 ≡ 464 = sym l ∙ ap (λ y. native.List.length (d2 y).bytes) x ∙ lM2 in absurd cc in
+  let mm3 : (o : ℕ) → (o + 8 ≤ 208) ⊎ (256 ≤ o) → fld 8 d3 M o ≡ fld 8 d2 M o
+    = λ o r. rw (← q3.1) (svm.Contract.fld-apply-miss e3 d2 M o 8 (unfold perc.CoreTrade.reduceMkt svm.Contract.missesAll svm.Contract.misses in grind_qf only (r))) in
+  let F3 = fdis-mkt P Vu d2 d3 M 0 0 (perc.LegOps.back-of P d2 d3 own3 len3 mg3) (perc.LegRev.fwd-of P d2 d3 own3 len3 mg3)
+      (λ k sk. rw (ft3 k (nM2 k sk)) refl) (λ k sk. rw (ft3 k (nM2 k sk)) refl) (λ k sk. rw (ft3 k (nM2 k sk)) refl)
+      (mm3 192 (inl omega)) (mm3 360 (inr omega)) (mm3 256 (inr omega)) (mm3 264 (inr omega)) (mm3 176 (inl omega)) F2 in
+  -- helpers: an active slot keyed to M on an open side is an open leg
+  let mkOn : (d : Db) (F j sd : ℕ) → eqb (fld 1 d F (legB j)) 0 ≡ false → fld 32 d F (legB j + 16) ≡ M → fld 1 d F (legB j + 1) ≡ sd → (sd ≡ 0 → ⊥)
+      → perc.LegSum.slotOn (d F).bytes M 9 j ≡ true
+    = λ d F j sd ac ky sdq ns.
+        let ac2 : not (eqb (rd 1 (d F).bytes (legB j)) 0) ≡ true = unfold fld in grind_qf ac in
+        let ky2 : eqb (rd 32 (d F).bytes (legB j + 16)) M ≡ true = (eqb-eq-true_iff _ _).1 (unfold fld in ky) in
+        let sd2 : not (eqb (rd 1 (d F).bytes (legB j + 1)) 0) ≡ true = let ef : eqb (fld 1 d F (legB j + 1)) 0 ≡ false = (eqb-eq-false_iff _ _).1 (λ z. ns (sym sdq ∙ z)) in unfold fld in grind_qf ef in
+        unfold perc.LegSum.slotOn perc.LegSum.sideSel in rw (ac2, ky2, sd2) refl in
+  -- 4. A's debit
+  let fl2 : Flat P d2 = s02.fz fl0 in
+  let fl3 : Flat P d3 = m23.0.fz fl2 in
+  let sfA3 : SF P d3 A = perc.LegRev.fwd-of P d2 d3 own3 len3 mg3 A (perc.LegRev.fwd-of P db d2 s02.own s02.len s02.mg A (perc.LegOps.kinds-sf P db D M A kA0)) in
+  let onA3 = mkOn d3 A kA 1 (rw KA3.a actA) keyA3 (KA3.s ∙ sdA) (λ z. absurd cc) in
+  let leA : redL ≤ fld 8 d3 A (legB kA + 48) = omega (le rc.2, KA2.r, KA3.r) in
+  let F4' = fdis-debit P Vu d3 M A kA redL _ _ k8A kA0.mf (o3.1 M ∙ kA0.lM) sfA3 onA3 keyA3 leA fl3 F3 in
+  let F4 = fdis-eq P Vu _ d4 M _ _ q4.1 F4' in
+  -- 5. A's sync
+  let s45b = same-trans P 1 d4 _ d5 (sync-same P 1 (inr (inl refl)) d4 M A kA a.slot (o4.1 A ∙ kA0.lF) (perc.LockSum.sync-lockat d4 M A kA a.slot k8A (o4.1 A ∙ kA0.lF) kA0.mf (rw (sym (ap (λ x. fld 1 x A (legB kA)) q4.1) ∙ perc.LegOps.debit-flag d3 M A kA redL kA0.mf ∙ KA3.a) actA) q5.0)) (same-eq P 1 _ d5 q5.1) in
+  let SY5 = perc.Showcase.DebtSum.sync-ei d4 M A kA a.slot M k8A kA0.mf in
+  let fm5 : (o : ℕ) → fld 8 d5 M o ≡ fld 8 d4 M o = λ o. rw (← q5.1) (SY5.1 o) in
+  let sm1 : SM P d1 M = fwd-sm P db d1 M (s1.own M) (s1.len M) (s1.mg M) smM in
+  let sm2 : SM P d2 M = fwd-sm P d1 d2 M (s2.own M) (s2.len M) (s2.mg M) sm1 in
+  let sm3 : SM P d3 M = fwd-sm P d2 d3 M (own3 M) (len3 M) (mg3 M) sm2 in
+  let sm4 : SM P d4 M = fwd-sm P d3 d4 M (rw (← q4.1) (svm.Contract.apply-owner e4 d3 M)) (rw (← q4.1) (svm.Contract.apply-length e4 d3 M))
+      (rw (← q4.1) (perc.LegOps.mg-of e4 d3 (perc.LegOps.debit-a4 d3 M A kA redL) M)) sm3 in
+  let F5 = fdis-same P Vu d4 d5 M _ _ s45 s45b (λ k sk. rw (← q5.1) (SY5.0 k)) sm4 (fm5 192) (fm5 360) (fm5 256) (fm5 264) (fm5 176) F4 in
+  -- 6. B's debit
+  let fl5 : Flat P d5 = s45.fz (m34.0.fz fl3) in
+  let s05own : (k : ℕ) → (d5 k).owner ≡ (db k).owner = λ k. s45.own k ∙ m34.0.own k ∙ own3 k ∙ s02.own k in
+  let s05len : (k : ℕ) → native.List.length (d5 k).bytes ≡ native.List.length (db k).bytes = λ k. s45.len k ∙ m34.0.len k ∙ len3 k ∙ s02.len k in
+  let s05mg : (k : ℕ) → fld 4 d5 k 0 ≡ fld 4 db k 0 = λ k. s45.mg k ∙ m34.0.mg k ∙ mg3 k ∙ s02.mg k in
+  let sfB5 : SF P d5 B = perc.LegRev.fwd-of P db d5 s05own s05len s05mg B (perc.LegOps.kinds-sf P db D M B kB0) in
+  let onB5 = mkOn d5 B kB 2 (rw KB5.a actB) (KB5.k ∙ keyB) (KB5.s ∙ sdB) (λ z. absurd cc) in
+  let leB : redS ≤ fld 8 d5 B (legB kB + 48) = omega (le rc.3, KB2.r, KB5.r) in
+  let F6' = fdis-debit P Vu d5 M B kB redS _ _ k8B kB0.mf (o5.1 M ∙ kA0.lM) sfB5 onB5 (KB5.k ∙ keyB) leB fl5 F5 in
+  let F6 = fdis-eq P Vu _ d6 M _ _ q6.1 F6' in
+  -- 7. B's sync
+  let s67b = same-trans P 1 d6 _ d7 (sync-same P 1 (inr (inl refl)) d6 M B kB a.slot (o6.1 B ∙ kB0.lF) (perc.LockSum.sync-lockat d6 M B kB a.slot k8B (o6.1 B ∙ kB0.lF) kB0.mf (rw (sym (ap (λ x. fld 1 x B (legB kB)) q6.1) ∙ perc.LegOps.debit-flag d5 M B kB redS kB0.mf ∙ KB5.a) actB) q7.0)) (same-eq P 1 _ d7 q7.1) in
+  let SY7 = perc.Showcase.DebtSum.sync-ei d6 M B kB a.slot M k8B kB0.mf in
+  let fm7 : (o : ℕ) → fld 8 d7 M o ≡ fld 8 d6 M o = λ o. rw (← q7.1) (SY7.1 o) in
+  let sm5 : SM P d5 M = fwd-sm P d4 d5 M (s45.own M) (s45.len M) (s45.mg M) sm4 in
+  let sm6 : SM P d6 M = fwd-sm P d5 d6 M (rw (← q6.1) (svm.Contract.apply-owner e6 d5 M)) (rw (← q6.1) (svm.Contract.apply-length e6 d5 M))
+      (rw (← q6.1) (perc.LegOps.mg-of e6 d5 (perc.LegOps.debit-a4 d5 M B kB redS) M)) sm5 in
+  let F7 = fdis-same P Vu d6 d7 M _ _ s67 s67b (λ k sk. rw (← q7.1) (SY7.0 k)) sm6 (fm7 192) (fm7 360) (fm7 256) (fm7 264) (fm7 176) F6 in
+  -- 8. the spread; 9. no writes
+  let mA' : eqb M A ≡ false = kA0.mf in let mB' : eqb M B ≡ false = kB0.mf in
+  let SP8 = perc.Showcase.DebtSum.spread-ei P d7 M B A a.qty a.exec M mB' mA' in
+  let fm8 : (o : ℕ) → fld 8 d8 M o ≡ fld 8 d7 M o = λ o. rw (← q8.1) (SP8.1 o) in
+  let s78b = same-trans P 1 d7 _ d8 (spread-same P 1 (inr (inl refl)) d7 M B A a.qty a.exec (o7.1 B ∙ kB0.lF) (o7.1 A ∙ kA0.lF)) (same-eq P 1 _ d8 q8.1) in
+  let sm7 : SM P d7 M = fwd-sm P d6 d7 M (s67.own M) (s67.len M) (s67.mg M) sm6 in
+  let F8 = fdis-same P Vu d7 d8 M _ _ s78 s78b (λ k sk. rw (← q8.1) (SP8.0 k)) sm7 (fm8 192) (fm8 360) (fm8 256) (fm8 264) (fm8 176) F7 in
+  let e89 : d8 ≡ d9 = sym (svm.Contract.apply-nil d8) ∙ q9.1 in
+  let F9 = fdis-eq P Vu d8 d9 M _ _ e89 F8 in
+  -- 10. the frees
+  let sm9 : SM P d9 M = rw (← e89) (fwd-sm P d7 d8 M (s78.own M) (s78.len M) (s78.mg M) sm7) in
+  let s9ab = free-same P 1 (inr (inl refl)) d9 d10 A kA k8A (o9.1 A ∙ kA0.lF) b10.1 in
+  let fM10 : (o : ℕ) → fld 8 d10 M o ≡ fld 8 d9 M o = λ o. svm.Account.fld-bytes 8 d9 d10 M o (ap (λ y. y.bytes) (free-frame d9 d10 A kA M b10.1 mA')) in
+  let F10 = fdis-same P Vu d9 d10 M _ _ s9a s9ab (λ k sk. perc.Showcase.DebtSum.free-ei d9 d10 A kA M k8A (o9.1 A ∙ kA0.lF) b10.1 k) sm9
+      (fM10 192) (fM10 360) (fM10 256) (fM10 264) (fM10 176) F9 in
+  let s10pb = free-same P 1 (inr (inl refl)) d10 post B kB k8B (o10.1 B ∙ kB0.lF) b10.2 in
+  let fMp : (o : ℕ) → fld 8 post M o ≡ fld 8 d10 M o = λ o. svm.Account.fld-bytes 8 d10 post M o (ap (λ y. y.bytes) (free-frame d10 post B kB M b10.2 mB')) in
+  let sm10 : SM P d10 M = fwd-sm P d9 d10 M (s9a.own M) (s9a.len M) (s9a.mg M) sm9 in
+  let Fp = fdis-same P Vu d10 post M _ _ s10p s10pb (λ k sk. perc.Showcase.DebtSum.free-ei d10 post B kB M k8B (o10.1 B ∙ kB0.lF) b10.2 k) sm10
+      (fMp 192) (fMp 360) (fMp 256) (fMp 264) (fMp 176) F10 in
+  -- the net: the reduce lowered the k mass by kL·redL + kS·redS, the debits Σ raw·entry by redL·kL + redS·kS
+  let kL = fld 8 d2 M 256 in let kS = fld 8 d2 M 264 in
+  let md : eqb M D ≡ false = flp kA0.dm in
+  let aD : eqb A D ≡ false = flp kA0.df in let bD : eqb B D ≡ false = flp kB0.df in
+  let aM : eqb A M ≡ false = flp kA0.mf in let bM : eqb B M ≡ false = flp kB0.mf in
+  let r224 : fld 8 d3 M 224 ≡ fld 8 d2 M 224 - redL
+    = rw (← q3.1) (unfold perc.CoreTrade.reduceMkt in simp (svm.Contract.fx, lM2) (grind only (svm.Account.fld-lt 8 d2 M 224))) in
+  let r232 : fld 8 d3 M 232 ≡ fld 8 d2 M 232 - redS
+    = rw (← q3.1) (unfold perc.CoreTrade.reduceMkt in simp (svm.Contract.fx, lM2) (grind only (svm.Account.fld-lt 8 d2 M 232))) in
+  -- A's entry at d3 is kL
+  let kd1 : (o : ℕ) → (o ≡ 256) ⊎ ((o ≡ 264) ⊎ ((o ≡ 224) ⊎ (o ≡ 232))) → fld 8 d1 M o ≡ fld 8 db M o
+    = λ o r. rw (← q1.1) (perc.Showcase.DebtSum.sar-mk D M A kA a.slot uA db o md kA0.mf r) in
+  let kd2 : (o : ℕ) → (o ≡ 256) ⊎ ((o ≡ 264) ⊎ ((o ≡ 224) ⊎ (o ≡ 232))) → fld 8 d2 M o ≡ fld 8 d1 M o
+    = λ o r. rw (← q2.1) (perc.Showcase.DebtSum.sar-mk D M B kB a.slot uB d1 o md kB0.mf r) in
+  let rawA : 0 < fld 8 db A (legB kA + 48) = bsp (eqb (fld 8 db A (legB kA + 48)) 0)
+      (λ z. let s0 = (fl0 A kA0.oF kA0.lF kA k8A).2 ((eqb-eq-true_iff _ _).0 z) in let w : 1 ≡ 0 = sym sdA ∙ s0 in absurd cc)
+      (λ z. omega ((eqb-eq-false_iff _ _).0 z)) in
+  let nA : fld 1 db A (legB kA + 1) ≡ 0 → ⊥ = λ z. let w : 1 ≡ 0 = sym sdA ∙ z in absurd cc in
+  let entA : fld 8 d3 A (legB kA + 56) ≡ kL
+    = let f32 : fld 8 d3 A (legB kA + 56) ≡ fld 8 d2 A (legB kA + 56) = svm.Account.fld-bytes 8 d2 d3 A _ (ap (λ y. y.bytes) (ft3 A mA)) in
+      let e21 : d2 A ≡ d1 A = rw (← q2.1) (perc.Showcase.DebtSum.sar-frame D M B kB a.slot uB d1 A aD aM ab) in
+      let f21 : fld 8 d2 A (legB kA + 56) ≡ fld 8 d1 A (legB kA + 56) = svm.Account.fld-bytes 8 d1 d2 A _ (ap (λ y. y.bytes) e21) in
+      let se : fld 8 d1 A (legB kA + 56) ≡ fld 8 db M (perc.CoreLiq.kO (fld 1 db A (legB kA + 1)))
+        = rw (← q1.1) (perc.Showcase.DebtSum.sar-entry false db D M A kA a.slot k8A kA0.df kA0.mf kA0.lF nA rawA) in
+      let ko : perc.CoreLiq.kO (fld 1 db A (legB kA + 1)) ≡ 256 = rw sdA refl in
+      f32 ∙ f21 ∙ se ∙ ap (λ x. fld 8 db M x) ko ∙ sym (kd1 256 (inl refl)) ∙ sym (kd2 256 (inl refl)) in
+  -- B's entry at d5 is kS
+  let sdB1 : fld 1 d1 B (legB kB + 1) ≡ 2 = KB1.s ∙ sdB in
+  let lB1 = o1.1 B ∙ kB0.lF in
+  let rawB : 0 < fld 8 d1 B (legB kB + 48) = bsp (eqb (fld 8 d1 B (legB kB + 48)) 0)
+      (λ z. let s0 = (fl1 B (o1.0 B ∙ kB0.oF) lB1 kB k8B).2 ((eqb-eq-true_iff _ _).0 z) in let w : 2 ≡ 0 = sym sdB1 ∙ s0 in absurd cc)
+      (λ z. omega ((eqb-eq-false_iff _ _).0 z)) in
+  let nB : fld 1 d1 B (legB kB + 1) ≡ 0 → ⊥ = λ z. let w : 2 ≡ 0 = sym sdB1 ∙ z in absurd cc in
+  let entB : fld 8 d5 B (legB kB + 56) ≡ kS
+    = let f53 : fld 8 d5 B (legB kB + 56) ≡ fld 8 d3 B (legB kB + 56) = svm.Account.fld-bytes 8 d3 d5 B _ (ap (λ y. y.bytes) (ft5 ∙ ft4)) in
+      let f32 : fld 8 d3 B (legB kB + 56) ≡ fld 8 d2 B (legB kB + 56) = svm.Account.fld-bytes 8 d2 d3 B _ (ap (λ y. y.bytes) (ft3 B mB)) in
+      let se : fld 8 d2 B (legB kB + 56) ≡ fld 8 d1 M (perc.CoreLiq.kO (fld 1 d1 B (legB kB + 1)))
+        = rw (← q2.1) (perc.Showcase.DebtSum.sar-entry false d1 D M B kB a.slot k8B kB0.df kB0.mf lB1 nB rawB) in
+      let ko : perc.CoreLiq.kO (fld 1 d1 B (legB kB + 1)) ≡ 264 = rw sdB1 refl in
+      f53 ∙ f32 ∙ se ∙ ap (λ x. fld 8 d1 M x) ko ∙ sym (kd2 264 (inr (inl refl))) in
+  let lL : redL ≤ fld 8 d2 M 224 = le rc.0 in let lS : redS ≤ fld 8 d2 M 232 = le rc.1 in
+  let m1 : kL * (fld 8 d2 M 224 - redL) ≡ kL * fld 8 d2 M 224 - kL * redL = native.Nat.mul-sub kL (fld 8 d2 M 224) redL in
+  let m2 : kS * (fld 8 d2 M 232 - redS) ≡ kS * fld 8 d2 M 232 - kS * redS = native.Nat.mul-sub kS (fld 8 d2 M 232) redS in
+  let m3 = native.Nat.mul-le-mul_left kL lL in let m4 = native.Nat.mul-le-mul_left kS lS in
+  let c1 : redL * fld 8 d3 A (legB kA + 56) ≡ kL * redL = rw entA (native.Nat.mul_comm redL kL) in
+  let c2 : redS * fld 8 d5 B (legB kB + 56) ≡ kS * redS = rw entB (native.Nat.mul_comm redS kS) in
+  let q224 : kL * fld 8 d3 M 224 ≡ kL * (fld 8 d2 M 224 - redL) = rw r224 refl in
+  let q232 : kS * fld 8 d3 M 232 ≡ kS * (fld 8 d2 M 232 - redS) = rw r232 refl in
+  -- the two settles' saturation, from the pre-state
+  let SP = perc.Showcase.DebtSum.satP in
+  let xa1 = perc.Showcase.DebtSum.x-sat-r db D M A kA a.slot hcA in
+  let sA : SP db M A mid ≡ satOf db M A kA = perc.Showcase.DebtSum.satp-hit db M A mid k8A in
+  let xb1 = perc.Showcase.DebtSum.x-sat-r d1 D M B kB a.slot q2.0 in
+  let bD : eqb B D ≡ false = flp kB0.df in let bM : eqb B M ≡ false = flp kB0.mf in
+  let mD : eqb M D ≡ false = flp kA0.dm in
+  let sB1 : satOf d1 M B kB ≡ satOf db M B kB = rw (← q1.1) (perc.Showcase.DebtSum.sar-sat D M A kA a.slot uA db B kB bD bM ba mD kA0.mf) in
+  let sB : SP db M B mid ≡ satOf db M B kB = perc.Showcase.DebtSum.satp-hit db M B mid k8B in
+  let le : Vu ≤ U + (SP db M A mid + SP db M B mid) = omega (xa1, sA, xb1, sB1, sB) in
+  perc.Showcase.DebtSum.fdi-up P Vu _ post M le (fdis-end P Vu post M _ _ (omega (m1, m2, m3, m4, c1, c2, q224, q232)) Fp)
+  where
+    le : {x y : ℕ} → leb x y ≡ true → x ≤ y
+    le p = (leb-eq-true_iff _ _).0 p

@@ -125,7 +125,6 @@ pub pnl-quiet : (es : List Eff) (db : Db) (D M F : ℕ) → pq es D M F ≡ true
 pnl-quiet es db D M F h s2 =
   pnl-mkt es db D M F (unfold pq in grind_qf h) s2 (λ X. rw (lsum-miss es db F X (unfold pq in grind_qf h)) omega)
 
-
 -- ---- THE SETTLE (`settleAndRefreshLeg` stage 1): realizedPool moves with totalResidual; posPnl and
 -- totalPosPnl move together; the pot mutex is kept; a settle never makes a market RESOLVED
 pub settle-pnl : (ab : Bool) (db : Db) (D M F j : ℕ) → allOk (settleVG ab db D M F j).cs ≡ true →
@@ -776,9 +775,6 @@ pnl-xpay db F G a b fg =
   pnl-xp _ db F G (unfold legsQ legQ missesAll svm.Contract.misses legB in grind_qf (fg, gf, svm.Account.eqb-refl F, svm.Account.eqb-refl G))
     (unfold legsQ legQ missesAll svm.Contract.misses legB in grind_qf (fg, gf, svm.Account.eqb-refl F, svm.Account.eqb-refl G))
 
-pub pnl-xid : (db : Db) (F G : ℕ) → PnlX db db F G
-pnl-xid db F G = record { lF = λ X. refl ; lG = λ X. refl }
-
 -- the slot findLeg returns, when it returns one, is in use
 pub findLeg-hit0 : (db : Db) (F mid : ℕ) → perc.CoreRefresh.findLeg db F mid < 8 → not (eqb (fld 1 db F (legB (perc.CoreRefresh.findLeg db F mid))) 0) ≡ true
 unfolding perc.CoreRefresh.findLeg
@@ -798,9 +794,6 @@ findLeg-hit0 db F mid h =
 pub live-frame : (d e : Db) (F j M : ℕ) → e F ≡ d F → legOn d F j M ≡ true → legOn e F j M ≡ true
 unfolding legOn
 live-frame d e F j M p h = rw (fld-eq 1 d e F (legB j) p, fld-eq 32 d e F (legB j + 16) p) h
-
-pub st-back : {d e : Db} {D M F : ℕ} → PnlS d e D M F → (st d M ≡ 2 → ⊥) → (st e M ≡ 2 → ⊥)
-st-back pn n z = n (pn.st2 z)
 
 -- an alloc leaves the slot it picks in use and keyed to M
 pub allocL-on : (db : Db) (L M mid j : ℕ) → j < 8 → length (db L).bytes ≡ 976 → M < K256 → legOn (apply (allocL L M mid j) db) L j M ≡ true

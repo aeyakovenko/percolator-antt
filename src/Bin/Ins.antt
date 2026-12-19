@@ -1,34 +1,135 @@
--- The FIRST LINK of svm-antt's certified-bytes chain for the InsuranceModule (svm.sBPF.InsCert.ins-certified):
+-- The FIRST LINK of svm-antt's certified-bytes chain for the InsuranceModule (perc.Prog.InsCert.ins-certified):
 -- the handlers whose promises this repository proves ARE the ones the compiled sBPF bytes run.
 -- percolator-antt's InsuranceModule ops 3/4/5 ARE the handlers that svm-antt's certified sBPF bytes run
--- (svm.sBPF.InsCert.ins-certified): the three handlers are svm.sBPF.InsSpec's by refl, and for op 3..5 the
--- dispatcher is svm.sBPF.InsBridge.insModel.
-from Prim.Native.Nat use ℕ, ◌≤◌
+-- (perc.Prog.InsCert.ins-certified): the three handlers are svm.sBPF.InsSpec's by refl, and for op 3..5 the
+-- dispatcher is perc.Prog.InsBridge.insModel.
+from Prim.Native.Nat use ℕ, ◌≤◌, ◌<◌, ◌^◌, ◌+◌
 from native.Bool use eqb-eq-false_iff
-from std.Bool use cond
-from std.Path use refl, ap, ◌≡◌, ◌∙◌
-from svm.Account use Ix, Db, Res
+from std.Bool use cond, false
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Ix, Db, Res, ok, err
+from std.Logic use ◌⊎◌, inl, inr
+from std.List use List, [], ◌∷◌
 
-pub cancel-same : perc.Ins.Module.cancel ≡ svm.sBPF.InsSpec.cancel
-unfolding perc.Ins.Module.cancel svm.sBPF.InsSpec.cancel perc.Ins.Module.cancelChecks svm.sBPF.InsSpec.cancelChecks perc.Ins.Module.cancelEffects svm.sBPF.InsSpec.cancelEffects perc.Ins.Module.nonDup svm.sBPF.InsSpec.nonDup perc.Ins.Module.len svm.sBPF.InsSpec.len
-cancel-same = refl
-
-pub close-same : perc.Ins.Module.closeReceipt ≡ svm.sBPF.InsSpec.closeReceipt
-unfolding perc.Ins.Module.closeReceipt svm.sBPF.InsSpec.closeReceipt perc.Ins.Module.closeChecks svm.sBPF.InsSpec.closeChecks perc.Ins.Module.nonDup svm.sBPF.InsSpec.nonDup perc.Ins.Module.len svm.sBPF.InsSpec.len
+pub close-same : perc.Ins.Module.closeReceipt ≡ perc.Prog.InsSpec.closeReceipt
+unfolding perc.Ins.Module.closeReceipt perc.Prog.InsSpec.closeReceipt perc.Ins.Module.closeChecks perc.Prog.InsSpec.closeChecks perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len
 close-same = refl
-
-pub request-same : perc.Ins.Module.requestWithdraw ≡ svm.sBPF.InsSpec.requestWithdraw
-unfolding perc.Ins.Module.requestWithdraw svm.sBPF.InsSpec.requestWithdraw perc.Ins.Module.requestChecks svm.sBPF.InsSpec.requestChecks perc.Ins.Module.requestEffects svm.sBPF.InsSpec.requestEffects perc.Ins.Module.nonDup svm.sBPF.InsSpec.nonDup perc.Ins.Module.len svm.sBPF.InsSpec.len perc.Ins.Module.poolChecks svm.sBPF.InsSpec.poolChecks perc.Ins.Module.receiptChecks svm.sBPF.InsSpec.receiptChecks perc.Ins.Module.mktLoads svm.sBPF.InsSpec.mktLoads perc.Ins.Module.liveMkt svm.sBPF.InsSpec.liveMkt perc.Ins.Module.dNav svm.sBPF.InsSpec.dNav perc.Ins.Module.reqNav svm.sBPF.InsSpec.reqNav perc.Ins.Module.mulDivOk svm.sBPF.InsSpec.mulDivOk perc.Ins.Module.kindOf svm.sBPF.InsSpec.kindOf
-request-same = refl
 
 -- for op 3, 4, 5 (and any op above 5) the dispatcher is insModel, whatever InitPool / the Core are
 pub dispatch-ops345 : (init core : Ix → Db → Res Db) (ix : Ix) (db : Db) → 3 ≤ svm.Bytes.rd 1 ix.ixd 0
-  → perc.Ins.Module.dispatch init core ix db ≡ svm.sBPF.InsBridge.insModel ix db
-unfolding perc.Ins.Module.dispatch svm.sBPF.InsBridge.insModel
+  → perc.Ins.Module.dispatch init core ix db ≡ perc.Prog.InsBridge.insModel ix db
+unfolding perc.Ins.Module.dispatch perc.Prog.InsBridge.insModel
 dispatch-ops345 init core ix db h =
   let op = svm.Bytes.rd 1 ix.ixd 0 in
-  rw (close-same, request-same, cancel-same)
+  rw close-same
     (ap (λ c. cond (native.Bool.leb 1 (svm.Account.ixLen ix)) c (svm.Account.err 12884901888))
       (svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 0) _ _ ((eqb-eq-false_iff op 0).1 (λ e. absurd omega))
        ∙ svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 1) _ _ ((eqb-eq-false_iff op 1).1 (λ e. absurd omega))
        ∙ svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 2) _ _ ((eqb-eq-false_iff op 2).1 (λ e. absurd omega))))
+
+pub deposit-same : perc.Ins.Module.deposit ≡ perc.Prog.InsSpec.deposit
+unfolding perc.Ins.Module.deposit perc.Prog.InsSpec.deposit perc.Ins.Module.depositChecks perc.Prog.InsSpec.depositChecks perc.Ins.Module.depositEffects perc.Prog.InsSpec.depositEffects perc.Ins.Module.depositCpi perc.Prog.InsSpec.depositCpi perc.Ins.Module.coreIx perc.Prog.InsSpec.coreIx perc.Ins.Module.depositOp perc.Prog.InsSpec.depositOp perc.Ins.Module.minted perc.Prog.InsSpec.minted perc.Ins.Module.newTotal perc.Prog.InsSpec.newTotal perc.Ins.Module.tokProgOk perc.Prog.InsSpec.tokProgOk perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len perc.Ins.Module.poolChecks perc.Prog.InsSpec.poolChecks perc.Ins.Module.dNav perc.Prog.InsSpec.dNav perc.Ins.Module.mulDivOk perc.Prog.InsSpec.mulDivOk perc.Ins.Module.kindOf perc.Prog.InsSpec.kindOf perc.Ins.Module.satAdd perc.Prog.InsSpec.satAdd perc.Ins.Module.tNav perc.Prog.InsSpec.tNav
+deposit-same = refl
+
+-- the world runs the InsuranceModule as the dispatcher over its model
+pub world-ins345 : (I : perc.Global.Ids) (P : perc.Global.Params) (ix : Ix) (db : Db) → 3 ≤ svm.Bytes.rd 1 ix.ixd 0
+  → (perc.Global.world I P).run I.ins ix db ≡ perc.Prog.InsBridge.insModel ix db
+unfolding perc.Global.world
+world-ins345 I P ix db h =
+  svm.sBPF.MulDiv.cond-f (native.Bool.eqb I.ins I.core) _ _ ((eqb-eq-false_iff I.ins I.core).1 I.insNotCore)
+  ∙ svm.sBPF.MulDiv.cond-t (native.Bool.eqb I.ins I.ins) _ _ (svm.Account.eqb-refl I.ins)
+  ∙ dispatch-ops345 perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db h
+
+pub ixLen-op2 : (ix : Ix) → svm.Bytes.rd 1 ix.ixd 0 ≡ 2 → 1 ≤ svm.Account.ixLen ix
+unfolding svm.Bytes.rd svm.Bytes.byte
+ixLen-op2 ix h = go ix.ixd h
+  where
+    go : (d : List ℕ) → svm.Bytes.rd 1 d 0 ≡ 2 → 1 ≤ native.List.length d
+    go [] q = absurd (omega q)
+    go (x ∷ xs) q = omega
+
+pub withdraw-same : perc.Ins.Module.withdraw ≡ perc.Prog.InsSpec.withdraw
+unfolding perc.Ins.Module.withdraw perc.Prog.InsSpec.withdraw perc.Ins.Module.withdrawChecks perc.Prog.InsSpec.withdrawChecks perc.Ins.Module.withdrawEffects perc.Prog.InsSpec.withdrawEffects perc.Ins.Module.wLocal perc.Prog.InsSpec.wLocal perc.Ins.Module.wQueue perc.Prog.InsSpec.wQueue perc.Ins.Module.qOf perc.Prog.InsSpec.qOf perc.Ins.Module.payout perc.Prog.InsSpec.payout perc.Ins.Module.livePay perc.Prog.InsSpec.livePay perc.Ins.Module.wCash perc.Prog.InsSpec.wCash perc.Ins.Module.wCapLimit perc.Prog.InsSpec.wCapLimit perc.Ins.Module.cashOff perc.Prog.InsSpec.cashOff perc.Ins.Module.payChecks perc.Prog.InsSpec.payChecks perc.Ins.Module.withdrawCpi perc.Prog.InsSpec.withdrawCpi perc.Ins.Module.withdrawOp perc.Prog.InsSpec.withdrawOp perc.Ins.Module.coreIx perc.Prog.InsSpec.coreIx perc.Ins.Module.tokProgOk perc.Prog.InsSpec.tokProgOk perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len perc.Ins.Module.poolChecks perc.Prog.InsSpec.poolChecks perc.Ins.Module.receiptChecks perc.Prog.InsSpec.receiptChecks perc.Ins.Module.mktLoads perc.Prog.InsSpec.mktLoads perc.Ins.Module.liveMkt perc.Prog.InsSpec.liveMkt perc.Ins.Module.mulDivOk perc.Prog.InsSpec.mulDivOk perc.Ins.Module.kindOf perc.Prog.InsSpec.kindOf
+withdraw-same = refl
+
+-- for op 2 the world runs the module's Withdraw with the world's Core callee
+pub world-ins2 : (I : perc.Global.Ids) (P : perc.Global.Params) (ix : Ix) (db : Db) → svm.Bytes.rd 1 ix.ixd 0 ≡ 2
+  → (perc.Global.world I P).run I.ins ix db ≡ perc.Prog.InsSpec.withdraw (perc.Global.coreCallee I P I.ins ix.signers) ix db
+unfolding perc.Global.world perc.Ins.Module.dispatch
+world-ins2 I P ix db h =
+  svm.sBPF.MulDiv.cond-f (native.Bool.eqb I.ins I.core) _ _ ((eqb-eq-false_iff I.ins I.core).1 I.insNotCore)
+  ∙ svm.sBPF.MulDiv.cond-t (native.Bool.eqb I.ins I.ins) _ _ (svm.Account.eqb-refl I.ins)
+  ∙ svm.sBPF.MulDiv.cond-t (native.Bool.leb 1 (svm.Account.ixLen ix)) _ _ ((native.Bool.leb-eq-true_iff _ _).1 (ixLen-op2 ix h))
+  ∙ rw (h, withdraw-same) refl
+
+-- for op 1 the world runs the module's Deposit with the world's Core callee
+pub world-ins1 : (I : perc.Global.Ids) (P : perc.Global.Params) (ix : Ix) (db : Db) → svm.Bytes.rd 1 ix.ixd 0 ≡ 1
+  → (perc.Global.world I P).run I.ins ix db ≡ perc.Prog.InsSpec.deposit (perc.Global.coreCallee I P I.ins ix.signers) ix db
+unfolding perc.Global.world perc.Ins.Module.dispatch
+world-ins1 I P ix db h =
+  svm.sBPF.MulDiv.cond-f (native.Bool.eqb I.ins I.core) _ _ ((eqb-eq-false_iff I.ins I.core).1 I.insNotCore)
+  ∙ svm.sBPF.MulDiv.cond-t (native.Bool.eqb I.ins I.ins) _ _ (svm.Account.eqb-refl I.ins)
+  ∙ svm.sBPF.MulDiv.cond-t (native.Bool.leb 1 (svm.Account.ixLen ix)) _ _ ((native.Bool.leb-eq-true_iff _ _).1 (perc.Prog.InsS.ixLen-op1 ix h))
+  ∙ rw (h, deposit-same) refl
+
+-- the bytes' outcome in the world's terms: halted with the world's result or error, or (only where the
+-- world errs) an abort
+abbrev pub OutW : perc.Global.Ids → perc.Global.Params → svm.sBPF.Sim.Ctx → svm.sBPF.Isa.StH svm.Runtime.sBPFHost.RtH → Type 0
+OutW I P X t = ((t.stat ≡ svm.sBPF.Isa.halted)
+    × (((db' : Db) × ((perc.Global.world I P).run I.ins X.ix X.db0 ≡ ok db') × (t.regs 0 ≡ 0) × (t.mem.input ≡ svm.Serial.image X.ix db'))
+       ⊎ ((perc.Global.world I P).run I.ins X.ix X.db0 ≡ err (t.regs 0))))
+  ⊎ ((t.stat ≡ svm.sBPF.Isa.faulted) × (c0 : ℕ) × ((perc.Global.world I P).run I.ins X.ix X.db0 ≡ err c0))
+
+-- ==== THE SHIPPED INSURANCE MODULE (svm-antt's certified bytes) ON CLOSE / REQUEST / CANCEL (op byte ≥ 3):
+-- on the metered machine (1 CU per instruction) with KIns X = 49,582 + 27 per account compute units the bytes halt with what the world runs for the module (ok db' with r0 = 0
+-- and the input imaged from db', or the world's error code); an abort only where the world errs
+pub ins345-bytes-world : (I : perc.Global.Ids) (P : perc.Global.Params) (S : svm.Runtime.Pda.Sha) (clk : List ℕ) (c : svm.Runtime.Machine.Code)
+  (call : List ℕ → ℕ → Ix → Db → Res (Db × ℕ × List ℕ × ℕ)) (tx stack : List ℕ) (cu : ℕ) (X : svm.sBPF.Sim.Ctx)
+  → c.code ≡ svm.sBPF.Compile.compile perc.Prog.InsFull.insFull → c.entry ≡ 0 → clk ≡ (X.ix.slot ∷ 0 ∷ 0 ∷ 0 ∷ X.ts ∷ [])
+  → svm.sBPF.Correct.WfX X → ((k : ℕ) → (X.db0 k).lamports < svm.sBPF.Isa.U64) → svm.sBPF.RtLift.NX X.db0 X.ix.prog
+  → X.ix.slot < 2 ^ 64 → X.ts < 2 ^ 64 → 3 ≤ svm.Bytes.rd 1 X.ix.ixd 0 → perc.Prog.InsMeter.KIns X ≤ cu → svm.sBPF.MeterSim.CallLaw call
+  → (N : ℕ) × (t : svm.sBPF.Isa.StH svm.Runtime.sBPFHost.RtH) × OutW I P X t
+    × ((m : ℕ) → svm.Runtime.Machine.runCodeM S clk c (N + m) call tx stack cu X.ix X.db0 ≡ svm.Runtime.Machine.endM X.ix X.db0 t)
+ins345-bytes-world I P S clk c call tx stack cu X ec ee ek wx lam nx hs ht op kb cl =
+  let w = world-ins345 I P X.ix X.db0 op in
+  let r = perc.Prog.InsMeter.ins345-bytesM S clk c call tx stack cu X ec ee ek wx lam nx hs ht (omega op) kb cl in
+  (r.0, r.1, std.Path.subst (λ y. OutW' y r.1) (sym w) r.2, r.3)
+  where
+    OutW' : svm.Account.Res Db → svm.sBPF.Isa.StH svm.Runtime.sBPFHost.RtH → Type 0
+    OutW' y t = ((t.stat ≡ svm.sBPF.Isa.halted) × (((db' : Db) × (y ≡ ok db') × (t.regs 0 ≡ 0) × (t.mem.input ≡ svm.Serial.image X.ix db')) ⊎ (y ≡ err (t.regs 0))))
+      ⊎ ((t.stat ≡ svm.sBPF.Isa.faulted) × (c0 : ℕ) × (y ≡ err c0))
+
+-- non-vacuity: svm-antt's concrete CloseReceipt (2 accounts) meets every premise with 49,636 CU (the
+-- model callee, charging nothing), and there the world's run succeeds (it is the bytes' Prog result,
+-- perc.Prog.InsStrict.w3-reach)
+pub ins345-witness : (S : svm.Runtime.Pda.Sha) (tx stack : List ℕ)
+  → ((perc.Global.world perc.NonVacuity.I0 perc.NonVacuity.P0).run 2 perc.Prog.InsStrict.wIx3 perc.Prog.InsStrict.wDb ≡ ok perc.Prog.InsStrict.g3)
+    × ((N : ℕ) × (t : svm.sBPF.Isa.StH svm.Runtime.sBPFHost.RtH) × OutW perc.NonVacuity.I0 perc.NonVacuity.P0 perc.Prog.InsStrict.wX3 t
+       × ((m : ℕ) → svm.Runtime.Machine.runCodeM S (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) (record { code = svm.sBPF.Compile.compile perc.Prog.InsFull.insFull; ro = []; entry = 0 }) (N + m)
+            (svm.Runtime.CpiStep.liftC perc.Prog.InsStrict.wX3.cuse perc.Prog.InsStrict.wX3.callee) tx stack 49636 perc.Prog.InsStrict.wIx3 perc.Prog.InsStrict.wDb
+            ≡ svm.Runtime.Machine.endM perc.Prog.InsStrict.wIx3 perc.Prog.InsStrict.wDb t))
+unfolding svm.Bytes.rd svm.Bytes.byte svm.Account.nAccs
+ins345-witness S tx stack =
+  let X = perc.Prog.InsStrict.wX3 in
+  let lam : (k : ℕ) → (X.db0 k).lamports < svm.sBPF.Isa.U64 = λ k. perc.Prog.InsStrict.cnd (λ a. a.lamports < svm.sBPF.Isa.U64) k omega omega omega in
+  let nx : svm.sBPF.RtLift.NX X.db0 X.ix.prog = λ k e. perc.Prog.InsStrict.cnd (λ a. a.executable ≡ false) k refl refl refl in
+  (world-ins345 perc.NonVacuity.I0 perc.NonVacuity.P0 perc.Prog.InsStrict.wIx3 perc.Prog.InsStrict.wDb omega
+     ∙ sym (perc.Prog.InsS.insFull-is-ins (svm.sBPF.Sim.envOf X) X.db0 omega ∙ perc.Prog.InsBridge.ins-bridge (svm.sBPF.Sim.envOf X) X.db0 nx lam)
+     ∙ perc.Prog.InsStrict.w3-reach,
+   ins345-bytes-world perc.NonVacuity.I0 perc.NonVacuity.P0 S (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) (record { code = svm.sBPF.Compile.compile perc.Prog.InsFull.insFull; ro = []; entry = 0 })
+     (svm.Runtime.CpiStep.liftC X.cuse X.callee) tx stack 49636 X refl refl refl perc.Prog.InsStrict.wf3 lam nx omega omega omega omega (svm.sBPF.MeterSim.liftC-law X.cuse X.callee))
+
+-- ==== 032604b NON-VACUITY: the ABI deposit fixture with S = 2^63 and I + F = 2^64 + 100 (past u64): the
+-- carried NAV saturates at u64::MAX, the deposit SUCCEEDS (677ca71 reverted it), and the mint is priced on
+-- the true NAV, half the amount over ceil((I + F) / 2): 2,499,999 shares (= floor(amount · S / (I + F)))
+abbrev pub POOLK : ℕ
+POOLK = 46308117147849155319388016926022440967534434148014751788959810133800608144317
+
+abbrev pub dbSat : Db
+dbSat = svm.Account.put 8 (svm.Account.put 8 (svm.Account.put 8 perc.Abi.dbDeposit POOLK 16 9223372036854775808) 4 184 13835058055282163812) 4 360 4611686018427387904
+
+pub sat-fixture : (perc.Ins.Module.tNav 0 dbSat 4 ≡ 18446744073709551716) × (perc.Ins.Module.dNav 0 dbSat 4 ≡ 18446744073709551615)
+  × (svm.Account.fld 8 (perc.NonVacuity.fromOk (perc.Ins.Module.deposit perc.Abi.coreNop perc.Abi.ixDeposit dbSat)) POOLK 16 ≡ 9223372036857275807)
+  × (perc.Abi.codeOf (perc.Ins.Module.deposit perc.Abi.coreNop perc.Abi.ixDeposit dbSat) ≡ 0)
+unfolding perc.Ins.Module.satAdd perc.Ins.Module.tNav perc.Ins.Module.mktLoads svm.Account.loads svm.Account.key svm.Account.isSigner svm.Account.isWritable svm.Account.isDup svm.Account.mem svm.Account.fld svm.Account.put svm.Account.setData svm.Account.upd svm.Bytes.rd svm.Bytes.wr svm.Bytes.byte svm.Account.guard svm.Account.allOk svm.Contract.step svm.Contract.apply svm.Contract.apply1 svm.Contract.closeEffs svm.Cpi.invoke svm.Cpi.okAll svm.Cpi.okChange svm.Cpi.beqL svm.Cpi.restrict native.List.replicate perc.Ins.Module.len perc.Ins.Module.nonDup perc.Ins.Module.mulDivOk perc.Ins.Module.tokProgOk perc.Ins.Module.poolChecks perc.Ins.Module.receiptChecks perc.Ins.Module.kindOf perc.Ins.Module.cashOff perc.Ins.Module.depositOp perc.Ins.Module.withdrawOp perc.Ins.Module.liveMkt perc.Ins.Module.coreIx perc.Ins.Module.dNav perc.Ins.Module.minted perc.Ins.Module.newTotal perc.Ins.Module.depositChecks perc.Ins.Module.depositEffects perc.Ins.Module.depositCpi perc.Ins.Module.deposit perc.Ins.Module.qOf perc.Ins.Module.wCash perc.Ins.Module.wCapLimit perc.Ins.Module.livePay perc.Ins.Module.payout perc.Ins.Module.withdrawChecks perc.Ins.Module.wLocal perc.Ins.Module.wQueue perc.Ins.Module.withdrawEffects perc.Ins.Module.payChecks perc.Ins.Module.withdrawCpi perc.Ins.Module.closeChecks perc.Ins.Module.reqNav perc.Ins.Module.requestChecks perc.Ins.Module.requestEffects perc.Ins.Module.cancelChecks perc.Ins.Module.cancelEffects svm.Spl.transferChecked svm.Spl.tcChecks svm.Spl.tcEffects perc.Abi.codeOf perc.NonVacuity.fromOk
+sat-fixture = (refl, refl, refl, refl)

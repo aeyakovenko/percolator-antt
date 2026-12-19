@@ -175,6 +175,8 @@ pub record CPost (ix : Ix) (db post : Db) : Type 0 where
   pub insI : fld 8 post (key ix 0) 104 + fld 8 db (key ix 1) 184 ≡ fld 8 db (key ix 0) 104 + fld 8 post (key ix 1) 184
   pub bufB : fld 8 post (key ix 0) 128 + fld 8 db (key ix 1) 400 ≡ fld 8 db (key ix 0) 128 + fld 8 post (key ix 1) 400
   pub oiR : perc.CoreRefresh.OiR db (key ix 1) → perc.CoreRefresh.OiR post (key ix 1)
+  pub cfg : (fld 2 post (key ix 1) 6 ≡ fld 2 db (key ix 1) 6) × (fld 8 post (key ix 1) 128 ≡ fld 8 db (key ix 1) 128)
+    × (fld 8 post (key ix 1) 136 ≡ fld 8 db (key ix 1) 136) × (fld 8 post (key ix 1) 296 ≡ fld 8 db (key ix 1) 296)
 
 pub claim-post-all : (ix : Ix) (db post : Db) → claimResolved ix db ≡ ok post → CPost ix db post
 unfolding claimResolved
@@ -202,7 +204,12 @@ claim-post-all ix db post h =
     ; sum5 = rw (pe, P.0, P.1, P.2, P.3, P.4) S ; capD = rw (pe, P.0) Cc.0 ; capF = rw (pe, P.7) Cc.1
     ; insI = rw (pe, P.1, P.5) Ci.0 ; bufB = rw (pe, P.4, P.6) Ci.1
     ; oiR = λ o. rw pe (perc.CoreRefresh.oir-miss es db M (unfold perc.CoreRefresh.oiQuiet claimEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in
-        grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) o) }
+        grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) o)
+    ; cfg = let m : (o w : ℕ) → svm.Contract.missesAll es M o w ≡ true → fld w post M o ≡ fld w db M o = λ o w h. rw pe (svm.Contract.fld-apply-miss es db M o w h) in
+        ( m 6 2 (unfold claimEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+        , m 128 8 (unfold claimEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+        , m 136 8 (unfold claimEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+        , m 296 8 (unfold claimEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) ) }
 
 -- AS A CPI CALLEE, A CLAIM'S RESULT STANDS AS IS (it writes only accounts it was passed)
 pub claim-invoke : (me : ℕ) (cix : Ix) (d d' : Db) → svm.Cpi.invoke claimResolved me cix d ≡ ok d' → claimResolved cix d ≡ ok d'

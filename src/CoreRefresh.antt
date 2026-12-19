@@ -24,27 +24,53 @@ NT = 100000000000000000000000
 abbrev pub OiR : Db → ℕ → Type 0
 OiR db M = (fld 8 db M 208 ≤ fld 8 db M 224) × (fld 8 db M 216 ≤ fld 8 db M 232)
   × (fld 8 db M 208 * fld 8 db M 80 ≤ NT) × (fld 8 db M 216 * fld 8 db M 80 ≤ NT)
+  × (fld 1 db M 4 ≡ 0 → fld 8 db M 208 ≡ fld 8 db M 216)
+
+-- its first four clauses (OI ≤ raw and the notional bound), all that a refresh's own checks need
+abbrev pub OiR4 : Db → ℕ → Type 0
+OiR4 db M = (fld 8 db M 208 ≤ fld 8 db M 224) × (fld 8 db M 216 ≤ fld 8 db M 232)
+  × (fld 8 db M 208 * fld 8 db M 80 ≤ NT) × (fld 8 db M 216 * fld 8 db M 80 ≤ NT)
+
+pub oir4 : (db : Db) (M : ℕ) → OiR db M → OiR4 db M
+oir4 db M o = (o.0, o.1, o.2, o.3)
 
 -- a lower OI keeps the notional bound at the same mark
 pub nt-le : (a b m : ℕ) → a ≤ b → b * m ≤ NT → a * m ≤ NT
 nt-le a b m h n = let x : a * m ≤ b * m = native.Nat.mul-le-mul_right m h in omega (x, n)
 
--- a step that misses the market's OI, raw basis and mark keeps OiR
+-- a step that misses the market's OI, raw basis and mark, and turns no status into 0 (ACTIVE), keeps OiR
+unfoldable pub oiQuiet0 : List Eff → ℕ → Bool
+oiQuiet0 es M = svm.Contract.missesAll es M 208 8 && svm.Contract.missesAll es M 216 8 && svm.Contract.missesAll es M 224 8 && svm.Contract.missesAll es M 232 8
+  && svm.Contract.missesAll es M 80 8
+
 unfoldable pub oiQuiet : List Eff → ℕ → Bool
 oiQuiet es M = svm.Contract.missesAll es M 208 8 && svm.Contract.missesAll es M 216 8 && svm.Contract.missesAll es M 224 8 && svm.Contract.missesAll es M 232 8
-  && svm.Contract.missesAll es M 80 8
+  && svm.Contract.missesAll es M 80 8 && svm.Contract.missesAll es M 4 1
+
+pub oir-st : (es : List Eff) (db : Db) (M : ℕ) → oiQuiet0 es M ≡ true
+  → (fld 1 (svm.Contract.apply es db) M 4 ≡ 0 → fld 1 db M 4 ≡ 0) → OiR db M → OiR (svm.Contract.apply es db) M
+oir-st es db M h s o =
+  let x : (svm.Contract.missesAll es M 208 8 ≡ true) × (svm.Contract.missesAll es M 216 8 ≡ true) × (svm.Contract.missesAll es M 224 8 ≡ true) × (svm.Contract.missesAll es M 232 8 ≡ true)
+    × (svm.Contract.missesAll es M 80 8 ≡ true)
+    = unfold oiQuiet0 in grind_qf h in
+  let f = λ (o2 : ℕ) (h2 : svm.Contract.missesAll es M o2 8 ≡ true). svm.Contract.fld-apply-miss es db M o2 8 h2 in
+  let b : fld 1 (svm.Contract.apply es db) M 4 ≡ 0 → fld 8 (svm.Contract.apply es db) M 208 ≡ fld 8 (svm.Contract.apply es db) M 216
+    = λ z. rw (f 208 x.0, f 216 x.1) (o.4 (s z)) in
+  (rw (f 208 x.0, f 224 x.2) o.0, rw (f 216 x.1, f 232 x.3) o.1, rw (f 208 x.0, f 80 x.4) o.2, rw (f 216 x.1, f 80 x.4) o.3, b)
+
+-- a step that leaves the market non-ACTIVE
+pub oir-off : (es : List Eff) (db : Db) (M s : ℕ) → oiQuiet0 es M ≡ true → fld 1 (svm.Contract.apply es db) M 4 ≡ s → (s ≡ 0 → ⊥)
+  → OiR db M → OiR (svm.Contract.apply es db) M
+oir-off es db M s h e n o = oir-st es db M h (λ z. absurd (n (sym e ∙ z))) o
 
 pub oir-miss : (es : List Eff) (db : Db) (M : ℕ) → oiQuiet es M ≡ true → OiR db M → OiR (svm.Contract.apply es db) M
 oir-miss es db M h o =
   let x : (svm.Contract.missesAll es M 208 8 ≡ true) × (svm.Contract.missesAll es M 216 8 ≡ true) × (svm.Contract.missesAll es M 224 8 ≡ true) × (svm.Contract.missesAll es M 232 8 ≡ true)
-    × (svm.Contract.missesAll es M 80 8 ≡ true)
-    = unfold oiQuiet in grind_qf h in
-  let f = λ (o2 : ℕ) (h2 : svm.Contract.missesAll es M o2 8 ≡ true). svm.Contract.fld-apply-miss es db M o2 8 h2 in
-  rw (f 208 x.0, f 216 x.1, f 224 x.2, f 232 x.3, f 80 x.4) o
+    × (svm.Contract.missesAll es M 80 8 ≡ true) × (svm.Contract.missesAll es M 4 1 ≡ true) = unfold oiQuiet in grind_qf h in
+  oir-st es db M (unfold oiQuiet0 in grind_qf (x.0, x.1, x.2, x.3, x.4)) (λ z. rw (← svm.Contract.fld-apply-miss es db M 4 1 x.5) z) o
 
 pub oir-eq : (d e : Db) (M : ℕ) → e M ≡ d M → OiR d M → OiR e M
 oir-eq d e M p o = unfold fld in rw p (unfold fld in o)
-
 
 -- ---- constants (Layout.lean)
 abbrev pub U64 : ℕ
@@ -301,6 +327,19 @@ refreshVG ab db D M F j slot =
     ; free = not (eqb (fld 1 db F lb) 0) && eqb side 0 && eqb rawB 0 && eqb z.pos 0 && eqb y.lock 0
     ; sf = v.sf ; bc = v.bc ; B = v.B ; buf = v.buf ; cbd = v.cbd ; st = v.st
     ; cs = std.List.◌++◌ v.cs (std.List.◌++◌ z.cs y.cs) }
+
+-- a settle sets the status to 1 or keeps it: a 0 after was a 0 before
+pub st-zero : (ab : Bool) (db : Db) (D M F j slot : ℕ) → (refreshVG ab db D M F j slot).st ≡ 0 → fld 1 db M 4 ≡ 0
+unfolding refreshVG settleVG
+st-zero ab db D M F j slot h = grind h
+
+pub st-one : (ab : Bool) (db : Db) (D M F j slot : ℕ) → fld 1 db M 4 ≡ 1 → (refreshVG ab db D M F j slot).st ≡ 1
+unfolding refreshVG settleVG
+st-one ab db D M F j slot h = grind h
+
+pub st-lt : (ab : Bool) (db : Db) (D M F j slot : ℕ) → (refreshVG ab db D M F j slot).st < 256
+unfolding refreshVG settleVG
+st-lt ab db D M F j slot = grind (svm.Account.fld-lt 1 db M 4)
 
 unfoldable pub refreshV : Db → ℕ → ℕ → ℕ → ℕ → ℕ → RV
 refreshV db D M F j slot = refreshVG false db D M F j slot
@@ -582,15 +621,6 @@ pub refresh-frame : (db : Db) (D M F j slot : ℕ) (r : RV) (k : ℕ) → eqb k 
 refresh-frame db D M F j slot r k a b c = svm.Contract.apply-frame _ db k
   (unfold refreshEffects zeroLeg svm.Contract.foot svm.Contract.effKey mem in bsp r.free (λ e. rw e (grind_qf (a, b, c))) (λ e. rw e (grind_qf (a, b, c))))
 
--- and it writes only data of accounts the program owns (`ownedBy`, for the Agave account rules)
-pub refresh-owned : (db : Db) (p D M F j slot : ℕ) (r : RV) → (db D).owner ≡ p → (db M).owner ≡ p → (db F).owner ≡ p
-  → svm.Trace.ownedBy db p (svm.Trace.dataFoot (refreshEffects D M F j slot r)) ≡ true
-unfolding refreshEffects zeroLeg svm.Trace.dataFoot svm.Trace.ownedBy
-refresh-owned db p D M F j slot r oD oM oF =
-  let a : eqb (db D).owner p ≡ true = rw oD (svm.Account.eqb-refl p) in let b : eqb (db M).owner p ≡ true = rw oM (svm.Account.eqb-refl p) in
-  let c : eqb (db F).owner p ≡ true = rw oF (svm.Account.eqb-refl p) in
-  bsp r.free (λ e. rw e (grind_qf (a, b, c))) (λ e. rw e (grind_qf (a, b, c)))
-
 -- what the refresh's head requires give: three distinct Core accounts of the right kinds, bound to the Dex
 pub record DMP (ix : Ix) (db : Db) : Type 0 where
   pub dm : eqb (key ix 0) (key ix 1) ≡ false
@@ -611,6 +641,10 @@ pub record DMP (ix : Ix) (db : Db) : Type 0 where
   pub kM : fld 32 db (key ix 1) 16 ≡ key ix 0
   pub kF : fld 32 db (key ix 2) 24 ≡ key ix 0
   pub n3 : 3 ≤ nAccs ix
+
+pub dmp-st : (stOk : ℕ → Bool) (ix : Ix) (db : Db) → allOk (dmpChecks stOk ix db) ≡ true → stOk (fld 1 db (key ix 1) 4) ≡ true
+unfolding dmpChecks allOk
+dmp-st stOk ix db h = let y = rw (svm.Contract.allOk-append _ _) at h in grind_qf y
 
 pub dmp-facts : (stOk : ℕ → Bool) (ix : Ix) (db : Db) → allOk (dmpChecks stOk ix db) ≡ true → DMP ix db
 unfolding dmpChecks perc.Ins.Module.nonDup allOk perc.Ins.Module.len
@@ -636,22 +670,23 @@ pub refresh-split : (ix : Ix) (db post : Db) → refreshLeg ix db ≡ ok post �
   × ((post ≡ svm.Contract.apply [ wfield 1 (key ix 2) (legB (jOf ix db) + 2) 1, wfield 8 (key ix 2) (legB (jOf ix db) + 88) ix.slot ] db)
     ⊎ ((allOk (refreshV db (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot).cs ≡ true)
        × (post ≡ svm.Contract.apply (refreshEffects (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot (refreshV db (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot)) db)))
+  × (liveSt (fld 1 db (key ix 1) 4) ≡ true)
 unfolding refreshLeg
 refresh-split ix db post h =
   let j = jOf ix db in let lb = legB j in
   let hd = std.List.◌++◌ (dmpChecks liveSt ix db) [ (ltb j 8, legNotFound), (eqb (fld 32 db (key ix 2) (lb + 16)) (key ix 1), marketMismatch) ] in
-  let hdOk : allOk hd ≡ true → DMP ix db × (j < 8) = λ x.
+  let hdOk : allOk hd ≡ true → DMP ix db × (j < 8) × (liveSt (fld 1 db (key ix 1) 4) ≡ true) = λ x.
     let y : (allOk (dmpChecks liveSt ix db) && allOk [ (ltb j 8, legNotFound), (eqb (fld 32 db (key ix 2) (lb + 16)) (key ix 1), marketMismatch) ]) ≡ true
       = rw (svm.Contract.allOk-append (dmpChecks liveSt ix db) _) at x in
-    (dmp-facts liveSt ix db (grind_qf y), (native.Bool.ltb-eq-true_iff _ _).0 (unfold allOk in grind_qf y)) in
+    (dmp-facts liveSt ix db (grind_qf y), (native.Bool.ltb-eq-true_iff _ _).0 (unfold allOk in grind_qf y), dmp-st liveSt ix db (grind_qf y)) in
   bsp (eqb (cond (leb 2 (ixLen ix)) (rd 1 ix.ixd 1) 0) 2)
     (λ e. let h2 = rw e at h in let q = svm.Contract.step-ok _ _ db post h2 in
       let a : (allOk hd && allOk _) ≡ true = rw (svm.Contract.allOk-append hd _) at q.0 in
-      let f = hdOk (grind_qf a) in (f.0, f.1, inl (sym q.1)))
+      let f = hdOk (grind_qf a) in (f.0, f.1, inl (sym q.1), f.2))
     (λ e. let h2 = rw e at h in let q = svm.Contract.step-ok _ _ db post h2 in
       let a : (allOk hd && allOk ((eqb (cond (leb 2 (ixLen ix)) (rd 1 ix.ixd 1) 0) 0, invalidParams) ∷ (refreshV db (key ix 0) (key ix 1) (key ix 2) j ix.slot).cs)) ≡ true
         = rw (svm.Contract.allOk-append hd _) at q.0 in
-      let f = hdOk (grind_qf a) in (f.0, f.1, inr (unfold allOk in grind_qf a, sym q.1)))
+      let f = hdOk (grind_qf a) in (f.0, f.1, inr (unfold allOk in grind_qf a, sym q.1), f.2))
 
 -- ==== WHAT A SUCCESSFUL REFRESH DID (probe or settle), in the terms the invariants read
 pub record RPost (ix : Ix) (db post : Db) : Type 0 where
@@ -675,6 +710,8 @@ pub record RPost (ix : Ix) (db post : Db) : Type 0 where
   pub insFr : fld 8 post (key ix 1) 184 + fld 8 post (key ix 1) 360 ≡ fld 8 db (key ix 1) 184 + fld 8 db (key ix 1) 360
   pub insI : fld 8 post (key ix 0) 104 + fld 8 db (key ix 1) 184 ≡ fld 8 db (key ix 0) 104 + fld 8 post (key ix 1) 184
   pub oiR : OiR db (key ix 1) → OiR post (key ix 1)
+  pub cfg : (fld 2 post (key ix 1) 6 ≡ fld 2 db (key ix 1) 6) × (fld 8 post (key ix 1) 128 ≡ fld 8 db (key ix 1) 128)
+    × (fld 8 post (key ix 1) 136 ≡ fld 8 db (key ix 1) 136) × (fld 8 post (key ix 1) 296 ≡ fld 8 db (key ix 1) 296)
 
 pub refresh-post : (ix : Ix) (db post : Db) → refreshLeg ix db ≡ ok post → RPost ix db post
 refresh-post ix db post h = go (refresh-split ix db post h)
@@ -683,8 +720,9 @@ refresh-post ix db post h = go (refresh-split ix db post h)
       × ((post ≡ svm.Contract.apply [ wfield 1 (key ix 2) (legB (jOf ix db) + 2) 1, wfield 8 (key ix 2) (legB (jOf ix db) + 88) ix.slot ] db)
         ⊎ ((allOk (refreshV db (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot).cs ≡ true)
            × (post ≡ svm.Contract.apply (refreshEffects (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot (refreshV db (key ix 0) (key ix 1) (key ix 2) (jOf ix db) ix.slot)) db)))
+      × (liveSt (fld 1 db (key ix 1) 4) ≡ true)
       → RPost ix db post
-    go (T, j8, inl pe) =
+    go (T, j8, inl pe, lv) =
       let es = [ wfield 1 (key ix 2) (legB (jOf ix db) + 2) 1, wfield 8 (key ix 2) (legB (jOf ix db) + 88) ix.slot ] in
       let fr : (k : ℕ) → eqb k (key ix 2) ≡ false → post k ≡ db k = λ k n. rw pe (svm.Contract.apply-frame es db k (unfold svm.Contract.foot svm.Contract.effKey mem in grind_qf n)) in
       let fD : post (key ix 0) ≡ db (key ix 0) = fr _ T.df in
@@ -700,8 +738,9 @@ refresh-post ix db post h = go (refresh-split ix db post h)
         ; keep = (dF 4 0, dF 32 8, dF 32 40, dF 8 88, dF 8 120, dF 8 128, mF 4 0, mF 32 16, mF 32 368, mF 8 400, mF 32 408, fF.0, fF.1, fF.2, fF.5)
         ; capDeb = 0 ; amt = 0
         ; sumCIR = rw (dF 8 96, dF 8 104, dF 8 112) refl ; capF = rw (fF.3, fF.4) refl ; capD = rw (dF 8 96) refl ; capLe = omega
-        ; insFr = rw (mF 8 184, mF 8 360) refl ; insI = rw (dF 8 104, mF 8 184) refl ; oiR = oir-eq db post (key ix 1) fM }
-    go (T, j8, inr (okc, pe)) =
+        ; insFr = rw (mF 8 184, mF 8 360) refl ; insI = rw (dF 8 104, mF 8 184) refl ; oiR = oir-eq db post (key ix 1) fM
+        ; cfg = (mF 2 6, mF 8 128, mF 8 136, mF 8 296) }
+    go (T, j8, inr (okc, pe), lv) =
       let D = key ix 0 in let M = key ix 1 in let F = key ix 2 in let j = jOf ix db in
       let r = refreshV db D M F j ix.slot in
       let RF = refresh-facts db D M F j ix.slot okc in
@@ -716,7 +755,12 @@ refresh-post ix db post h = go (refresh-split ix db post h)
         ; sumCIR = rw (pe, tot.0, tot.1, tot.2) RF.sumCIR ; capF = rw (pe, tot.5, tot.6) RF.capF ; capD = rw (pe, tot.0) RF.capD ; capLe = RF.capLe
         ; insFr = rw (pe, tot.3, tot.4) RF.insFr ; insI = rw (pe, tot.1, tot.3) RF.insI
         ; oiR = λ o. rw pe (oir-miss es db M (unfold oiQuiet refreshEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in
-            grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) o) }
+            grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) o)
+        ; cfg = let m : (o w : ℕ) → svm.Contract.missesAll es M o w ≡ true → fld w post M o ≡ fld w db M o = λ o w h. rw pe (svm.Contract.fld-apply-miss es db M o w h) in
+            ( m 6 2 (unfold refreshEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+            , m 128 8 (unfold refreshEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+            , m 136 8 (unfold refreshEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000)
+            , m 296 8 (unfold refreshEffects zeroLeg svm.Contract.missesAll svm.Contract.misses in grind_qf (T.dm, T.mf, T.md, T.fm, j8) steps 12800000) ) }
 
 -- AS A CPI CALLEE, A REFRESH'S RESULT STANDS AS IS (it writes only accounts it was passed)
 pub refresh-invoke : (me : ℕ) (cix : Ix) (d d' : Db) → svm.Cpi.invoke refreshLeg me cix d ≡ ok d' → refreshLeg cix d ≡ ok d'

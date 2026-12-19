@@ -1,0 +1,133 @@
+-- F1 EXIT (a): THE CLOSE FACTS FROM THE INVARIANTS. `CloseAt` splits into what the closer observes about the two legs
+-- (`CloseObs`: kinds, legs found / open / keyed on their sides, positive raws, qty within both close caps and a FULL
+-- close of one leg, no shortfall once settled, the close's pre-checks) and what the trace invariants give at any
+-- reachable state (`CloseInv`: LS, INV-3, BR, INV-1 and MargW = LegW × AllMkt × MO): the pointwise bounds `PB` / `PB2`,
+-- the margin bookkeeping, both locks, OI ≤ raw and the config, activeLegs ≥ 2 and the residual rows.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use Bool, true, false, cond
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, fld, allOk
+from perc.CoreRefresh use legB
+
+pub kinds-dex : (core : ℕ) (d : Db) (D M F : ℕ) → perc.CoreOwn.Kinds core d D M F → perc.Global.isDex core (d D) ≡ true
+unfolding perc.Global.isDex
+kinds-dex core d D M F k = let m : svm.Bytes.rd 4 (d D).bytes 0 ≡ perc.Core.MAGIC_DEX = unfold fld in k.mD in
+  rw (k.oD, k.lD, m) (grind_qf (svm.Account.eqb-refl core))
+
+pub kinds-memM : (core : ℕ) (d : Db) (D M F : ℕ) → perc.CoreOwn.Kinds core d D M F → perc.Global.Member core true d D M
+unfolding perc.Global.linkOf
+kinds-memM core d D M F k = (perc.LegOps.kinds-sm core d D M F k, k.kM)
+
+pub kinds-memF : (core : ℕ) (d : Db) (D M F : ℕ) → perc.CoreOwn.Kinds core d D M F → perc.Global.Member core false d D F
+unfolding perc.Global.linkOf
+kinds-memF core d D M F k = (perc.LegOps.kinds-sf core d D M F k, k.kF)
+
+pub record CloseObs (core : ℕ) (a : perc.CoreTrade.TA) (d0 : Db) (A B kA kB : ℕ) : Type 0 where
+  pub kdA : perc.CoreOwn.Kinds core d0 a.D a.M A
+  pub kdB : perc.CoreOwn.Kinds core d0 a.D a.M B
+  pub ab : eqb A B ≡ false
+  pub kAe : perc.CoreRefresh.findLeg d0 A (fld 8 d0 a.M 8) ≡ kA
+  pub kBe : perc.CoreRefresh.findLeg d0 B (fld 8 d0 a.M 8) ≡ kB
+  pub ka8 : kA < 8
+  pub kb8 : kB < 8
+  pub k256 : a.M < perc.Showcase.PnlStep.K256
+  pub nr : perc.Showcase.PnlStep.st d0 a.M ≡ 2 → ⊥
+  pub cp : allOk (perc.CoreTrade.closePre a A B d0) ≡ true
+  pub nbA : (perc.CoreRefresh.settleVG false d0 a.D a.M A kA).sf ≡ 0
+  pub nbB : (perc.CoreRefresh.settleVG false d0 a.D a.M B kB).sf ≡ 0
+  pub fA : eqb (fld 1 d0 A (legB kA)) 0 ≡ false
+  pub fB : eqb (fld 1 d0 B (legB kB)) 0 ≡ false
+  pub keyA : fld 32 d0 A (legB kA + 16) ≡ a.M
+  pub keyB : fld 32 d0 B (legB kB + 16) ≡ a.M
+  pub sA : fld 1 d0 A (legB kA + 1) ≡ 1
+  pub sB : fld 1 d0 B (legB kB + 1) ≡ 2
+  pub pL : 0 < fld 8 d0 A (legB kA + 48)
+  pub pS : 0 < fld 8 d0 B (legB kB + 48)
+  pub qp : 0 < a.qty
+  pub cL : a.qty ≤ perc.CoreTrade.capOf (fld 8 d0 a.M 208) (fld 8 d0 a.M 224) (fld 8 d0 A (legB kA + 48))
+  pub cS : a.qty ≤ perc.CoreTrade.capOf (fld 8 d0 a.M 216) (fld 8 d0 a.M 232) (fld 8 d0 B (legB kB + 48))
+  -- a FULL close of one leg (its whole close cap)
+  pub full : (a.qty ≡ perc.CoreTrade.capOf (fld 8 d0 a.M 208) (fld 8 d0 a.M 224) (fld 8 d0 A (legB kA + 48)))
+    ⊎ (a.qty ≡ perc.CoreTrade.capOf (fld 8 d0 a.M 216) (fld 8 d0 a.M 232) (fld 8 d0 B (legB kB + 48)))
+
+pub record CloseInv (core : ℕ) (d0 : Db) : Type 0 where
+  pub ls : perc.Showcase.PnlInv.LS core d0
+  pub i3 : perc.Buckets.Inv3 core d0
+  pub br : perc.Showcase.PnlInv.BR core d0
+  pub i1 : perc.Global.AllP (perc.Global.DexCons core) d0
+  pub mw : perc.MargTrace.MargW core d0
+
+pub closeat-of : (core : ℕ) (a : perc.CoreTrade.TA) (d0 : Db) (A B kA kB : ℕ) → CloseObs core a d0 A B kA kB → CloseInv core d0
+  → perc.CloseRun.CloseAt core a d0 A B kA kB
+closeat-of core a d0 A B kA kB O V =
+  let D = a.D in let M = a.M in
+  let W = V.mw.0 in
+  let smM = perc.LegOps.kinds-sm core d0 D M A O.kdA in
+  let am = V.mw.1 M smM in let oir = am.0 in let cfg = am.1 in
+  let sfA = perc.LegOps.kinds-sf core d0 D M A O.kdA in let sfB = perc.LegOps.kinds-sf core d0 D M B O.kdB in
+  let dx = kinds-dex core d0 D M A O.kdA in
+  let mM = kinds-memM core d0 D M A O.kdA in
+  let mA = kinds-memF core d0 D M A O.kdA in let mB = kinds-memF core d0 D M B O.kdB in
+  let lA : perc.LockSum.LockAt d0 A = W.2 A sfA in let lB : perc.LockSum.LockAt d0 B = W.2 B sfB in
+  let SA = perc.MargTrace.syncb-of core d0 M A kA W O.ka8 smM sfA O.fA O.keyA oir cfg in
+  let SB = perc.MargTrace.syncb-of core d0 M B kB W O.kb8 smM sfB O.fB O.keyB oir cfg in
+  let c6 : fld 2 d0 M 6 ≤ 10000 = unfold fld in cfg.0 in
+  let c136 : fld 8 d0 M 136 ≤ 10000 = unfold fld in cfg.1 in
+  let c128 : fld 8 d0 M 128 ≤ 10000 = unfold fld in cfg.2 in
+  let c296 : fld 8 d0 M 296 ≤ 100000000000000000 = unfold fld in cfg.3 in
+  let o4 = perc.CoreRefresh.oir4 d0 M oir in
+  let pA = perc.CloseFwd.pb-of core d0 D M A kA O.ka8 V.ls V.i3 V.br V.i1 dx mM mA O.fA O.keyA lA SA.0 o4 c6 c136 c128 c296 in
+  let pB = perc.CloseFwd.pb-of core d0 D M B kB O.kb8 V.ls V.i3 V.br V.i1 dx mM mB O.fB O.keyB lB SB.0 o4 c6 c136 c128 c296 in
+  let p2 = perc.CloseRun.pb2-of core d0 D M A B kB O.kb8 V.ls V.i3 dx mM mA mB O.ab O.fB O.keyB in
+  let onA : perc.Showcase.PnlStep.legOn d0 A kA M ≡ true = unfold perc.Showcase.PnlStep.legOn in grind_qf (O.fA, (eqb-eq-true_iff _ _).1 O.keyA) in
+  let onB : perc.Showcase.PnlStep.legOn d0 B kB M ≡ true = unfold perc.Showcase.PnlStep.legOn in grind_qf (O.fB, (eqb-eq-true_iff _ _).1 O.keyB) in
+  let al = perc.LegUse.two-open core d0 M A B kA kB O.ka8 O.kb8 (W.0.1 2 (inr (inr refl))) smM sfA sfB O.ab O.fA O.keyA (rw O.sA refl) O.fB O.keyB (rw O.sB refl) in
+  let rc = go O.full in
+  record { kdA = O.kdA ; kdB = O.kdB ; ab = O.ab ; kAe = O.kAe ; kBe = O.kBe ; ka8 = O.ka8 ; kb8 = O.kb8 ; k256 = O.k256
+    ; onA = onA ; onB = onB ; nr = O.nr ; cp = O.cp ; pA = pA ; pB = pB ; p2 = p2 ; nbA = O.nbA ; nbB = O.nbB ; mo = V.mw.2
+    ; lA = lA ; lB = lB ; fA = O.fA ; fB = O.fB ; sA = O.sA ; sB = O.sB ; oir = oir ; al = al ; pL = O.pL ; pS = O.pS ; qp = O.qp
+    ; cL = O.cL ; cS = O.cS ; rc = rc }
+  where
+    go : (a.qty ≡ perc.CoreTrade.capOf (fld 8 d0 a.M 208) (fld 8 d0 a.M 224) (fld 8 d0 A (legB kA + 48)))
+      ⊎ (a.qty ≡ perc.CoreTrade.capOf (fld 8 d0 a.M 216) (fld 8 d0 a.M 232) (fld 8 d0 B (legB kB + 48)))
+      → perc.CloseFwd.ResCap d0 a.M A B kA kB a.qty (perc.CoreTrade.redOf (fld 8 d0 a.M 208) (fld 8 d0 a.M 224) (fld 8 d0 A (legB kA + 48)) a.qty)
+          (perc.CoreTrade.redOf (fld 8 d0 a.M 216) (fld 8 d0 a.M 232) (fld 8 d0 B (legB kB + 48)) a.qty)
+    go (inl e) = perc.CloseRun.rc-fullA d0 a.M A B kA kB a.qty e
+    go (inr e) = perc.CloseRun.rc-fullB d0 a.M A B kA kB a.qty e
+
+-- ==== THE OBSERVED FACTS CARRY TO ANY STATE THAT AGREES ON THE FOUR ACCOUNTS (the matcher CPI moves only its context)
+pub kinds-tr : (core : ℕ) (d e : Db) (D M F : ℕ) → e D ≡ d D → e M ≡ d M → e F ≡ d F
+  → perc.CoreOwn.Kinds core d D M F → perc.CoreOwn.Kinds core e D M F
+unfolding fld
+kinds-tr core d e D M F eD eM eF k = record { dm = k.dm ; df = k.df ; mf = k.mf
+  ; oD = rw eD k.oD ; oM = rw eM k.oM ; oF = rw eF k.oF ; lD = rw eD k.lD ; lM = rw eM k.lM ; lF = rw eF k.lF
+  ; mD = rw eD k.mD ; mM = rw eM k.mM ; mF = rw eF k.mF ; kM = rw eM k.kM ; kF = rw eF k.kF }
+
+pub findLeg-tr : (d e : Db) (F M : ℕ) → e F ≡ d F → e M ≡ d M → perc.CoreRefresh.findLeg e F (fld 8 e M 8) ≡ perc.CoreRefresh.findLeg d F (fld 8 d M 8)
+unfolding perc.CoreRefresh.findLeg perc.CoreRefresh.legHit fld
+findLeg-tr d e F M eF eM = rw (eF, eM) refl
+
+pub closePre-tr : (a : perc.CoreTrade.TA) (d e : Db) (A B : ℕ) → e a.M ≡ d a.M → e A ≡ d A → e B ≡ d B
+  → perc.CoreTrade.closePre a A B e ≡ perc.CoreTrade.closePre a A B d
+unfolding perc.CoreTrade.closePre perc.CoreRefresh.findLeg perc.CoreRefresh.legHit fld
+closePre-tr a d e A B eM eA eB = rw (eM, eA, eB) refl
+
+pub settle-tr : (d e : Db) (D M F j : ℕ) → e D ≡ d D → e M ≡ d M → e F ≡ d F
+  → (perc.CoreRefresh.settleVG false e D M F j).sf ≡ (perc.CoreRefresh.settleVG false d D M F j).sf
+settle-tr d e D M F j eD eM eF =
+  let gm : (o : ℕ) → fld 8 e M o ≡ fld 8 d M o = λ o. unfold fld in rw eM refl in
+  perc.CloseRun.sf-eq false d e D M F j eF (gm 256) (gm 264)
+
+pub closeobs-tr : (core : ℕ) (a : perc.CoreTrade.TA) (d e : Db) (A B kA kB : ℕ)
+  → e a.D ≡ d a.D → e a.M ≡ d a.M → e A ≡ d A → e B ≡ d B
+  → CloseObs core a d A B kA kB → CloseObs core a e A B kA kB
+unfolding fld
+closeobs-tr core a d e A B kA kB eD eM eA eB O = record
+  { kdA = kinds-tr core d e a.D a.M A eD eM eA O.kdA ; kdB = kinds-tr core d e a.D a.M B eD eM eB O.kdB ; ab = O.ab
+  ; kAe = findLeg-tr d e A a.M eA eM ∙ O.kAe ; kBe = findLeg-tr d e B a.M eB eM ∙ O.kBe ; ka8 = O.ka8 ; kb8 = O.kb8 ; k256 = O.k256
+  ; nr = λ z. O.nr (let x : fld 1 e a.M 4 ≡ fld 1 d a.M 4 = rw eM refl in sym x ∙ z)
+  ; cp = rw (closePre-tr a d e A B eM eA eB) O.cp ; nbA = settle-tr d e a.D a.M A kA eD eM eA ∙ O.nbA ; nbB = settle-tr d e a.D a.M B kB eD eM eB ∙ O.nbB
+  ; fA = rw eA O.fA ; fB = rw eB O.fB ; keyA = rw eA O.keyA ; keyB = rw eB O.keyB ; sA = rw eA O.sA ; sB = rw eB O.sB
+  ; pL = rw eA O.pL ; pS = rw eB O.pS ; qp = O.qp ; cL = rw (eM, eA) O.cL ; cS = rw (eM, eB) O.cS ; full = rw (eM, eA, eB) O.full }

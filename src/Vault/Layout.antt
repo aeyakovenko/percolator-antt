@@ -36,14 +36,10 @@ abbrev pub VAULT_SIZE : ℕ
 VAULT_SIZE = 304
 abbrev pub V_magic : ℕ
 V_magic = 0
-abbrev pub V_pdaBump : ℕ
-V_pdaBump = 4
 abbrev pub V_percProg : ℕ
 V_percProg = 8
 abbrev pub V_dex : ℕ
 V_dex = 40
-abbrev pub V_vaultPortfolio : ℕ
-V_vaultPortfolio = 72
 abbrev pub V_lockupSlots : ℕ
 V_lockupSlots = 136
 abbrev pub V_totalShares : ℕ

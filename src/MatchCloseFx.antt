@@ -1,0 +1,140 @@
+-- NON-VACUITY of `match-close`: the generated op-23 fixture `CloseWide` (MatchFx: taker 16 long 3.0 and LP 18 short
+-- 3.0 on market 11; the fixture matcher quotes the close at mark + 3.0, wide) meets every premise, so the whole
+-- instruction succeeds through `match-close`
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use Bool, true, false, cond
+from std.List use List, [], ◌∷◌
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, Ix, fld, allOk, ok
+from perc.CoreRefresh use legB
+from perc.CloseRunFx use upto8
+from perc.MatchFx use dbCloseWide, ixCloseWide, fxQuote
+
+-- the state after the matcher's reply
+abbrev pub dW1 : Db
+dW1 = perc.NonVacuity.fromOk (svm.Cpi.invoke (fxQuote 3000000) 102 (perc.CoreMatch.matchCix ixCloseWide dbCloseWide) dbCloseWide)
+
+pub mcx-cpi : svm.Cpi.invoke (fxQuote 3000000) 102 (perc.CoreMatch.matchCix ixCloseWide dbCloseWide) dbCloseWide ≡ ok dW1
+unfolding perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-cpi = refl
+
+-- only the matcher's context (31) moved
+pub mcx-frame : (k : ℕ) → (eqb k 31 ≡ false) → dW1 k ≡ dbCloseWide k
+unfolding perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-frame k n = rw n refl
+
+abbrev pub aW : perc.CoreTrade.TA
+aW = perc.CoreMatch.legTA ixCloseWide dW1 0
+
+pub mcx-kA : perc.CoreOwn.Kinds 102 dW1 10 11 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-kA = record { dm = refl ; df = refl ; mf = refl ; oD = refl ; oM = refl ; oF = refl ; lD = refl ; lM = refl ; lF = refl
+  ; mD = refl ; mM = refl ; mF = refl ; kM = refl ; kF = refl }
+
+pub mcx-kB : perc.CoreOwn.Kinds 102 dW1 10 11 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-kB = record { dm = refl ; df = refl ; mf = refl ; oD = refl ; oM = refl ; oF = refl ; lD = refl ; lM = refl ; lF = refl
+  ; mD = refl ; mM = refl ; mF = refl ; kM = refl ; kF = refl }
+
+pub mcx-pA : perc.CloseFwd.PB dW1 10 11 16 0
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-pA = record { pos = omega ; lock = omega ; cap = omega ; ins = omega ; buf = omega ; rp = omega ; sum = omega ; raw = omega ; nt = omega
+  ; mfb = omega ; mmb = omega ; imb = omega ; mnb = omega }
+
+pub mcx-pB : perc.CloseFwd.PB dW1 10 11 18 0
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-pB = record { pos = omega ; lock = omega ; cap = omega ; ins = omega ; buf = omega ; rp = omega ; sum = omega ; raw = omega ; nt = omega
+  ; mfb = omega ; mmb = omega ; imb = omega ; mnb = omega }
+
+-- the post-CPI state's Core portfolios are 16 and 18 (the context 31 is the matcher's)
+pub mcx-pfl : (k : ℕ) → (dW1 k).owner ≡ 102 → native.List.length (dW1 k).bytes ≡ 976 → (k ≡ 16) ⊎ (k ≡ 18)
+mcx-pfl k o l = perc.Solvency.bsplit (eqb k 31)
+  (λ e. absurd (let x : (dW1 31).owner ≡ 102 = rw ((eqb-eq-true_iff _ _).0 e) at o in mcx-o31 x))
+  (λ e. let o2 = rw (mcx-frame k e) at o in let l2 = rw (mcx-frame k e) at l in
+    perc.Solvency.bsplit (eqb k 10) (λ e0. absurd (let x = rw ((eqb-eq-true_iff _ _).0 e0) at l2 in cc))
+    (λ e0. perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw (e0, e1) at l2 in cc))
+    (λ e1. perc.Solvency.bsplit (eqb k 16) (λ e2. inl ((eqb-eq-true_iff _ _).0 e2))
+    (λ e2. perc.Solvency.bsplit (eqb k 18) (λ e3. inr ((eqb-eq-true_iff _ _).0 e3))
+    (λ e3. perc.Solvency.bsplit (eqb k 30) (λ e4. absurd (let x = rw (e0, e1, e2, e3, e4) at o2 in cc))
+    (λ e4. absurd (let x = rw (e0, e1, e2, e3, e4, e) at o2 in cc)))))))
+  where
+    mcx-o31 : (dW1 31).owner ≡ 102 → ⊥
+    mcx-o31 x = absurd (let y : (dW1 31).owner ≡ 102 = x in unfold perc.MatchFx.K perc.NonVacuity.fromOk in cc)
+
+pub mcx-fl16 : perc.MargSum.FlatAt dW1 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-fl16 j h = upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dW1 16 (legB i)) 0 ≡ false → fld 1 dW1 16 (legB i + 1) ≡ 0
+    → (fld 8 dW1 16 (legB i + 72) ≡ 0) × (fld 8 dW1 16 (legB i + 80) ≡ 0))
+  (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h
+
+pub mcx-sb16 : perc.MargTrace.SlotB dW1 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CloseFwd.BND perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-sb16 j h = upto8 (λ i. (fld 8 dW1 16 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dW1 16 (legB i + 80) ≤ perc.CloseFwd.BND))
+  (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h
+
+pub mcx-sum16 : perc.MargSum.SumAt dW1 16
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MargSum.msum perc.LockSum.ssumS perc.LockSum.sslot perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-sum16 = (omega, omega)
+
+pub mcx-fl18 : perc.MargSum.FlatAt dW1 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-fl18 j h = upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dW1 18 (legB i)) 0 ≡ false → fld 1 dW1 18 (legB i + 1) ≡ 0
+    → (fld 8 dW1 18 (legB i + 72) ≡ 0) × (fld 8 dW1 18 (legB i + 80) ≡ 0))
+  (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h
+
+pub mcx-sb18 : perc.MargTrace.SlotB dW1 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CloseFwd.BND perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-sb18 j h = upto8 (λ i. (fld 8 dW1 18 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dW1 18 (legB i + 80) ≤ perc.CloseFwd.BND))
+  (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h
+
+pub mcx-sum18 : perc.MargSum.SumAt dW1 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.MargSum.msum perc.LockSum.ssumS perc.LockSum.sslot perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-sum18 = (omega, omega)
+
+pub mcx-mok : (k : ℕ) → (k ≡ 16) ⊎ (k ≡ 18) → perc.MargTrace.MargOk dW1 k
+mcx-mok k (inl e) = rw e ((mcx-sum16, mcx-fl16), mcx-sb16)
+mcx-mok k (inr e) = rw e ((mcx-sum18, mcx-fl18), mcx-sb18)
+
+pub mcx-mo : perc.MargTrace.MO 102 dW1
+mcx-mo k o l = mcx-mok k (mcx-pfl k o l)
+
+pub mcx-at : perc.CloseRun.CloseAt 102 aW dW1 16 18 0 0
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB perc.CoreRefresh.findLeg perc.CoreRefresh.legHit perc.Showcase.PnlStep.legOn perc.MatchFx.K perc.NonVacuity.fromOk
+  perc.CoreTrade.closePre perc.CoreRefresh.settleVG perc.Showcase.PnlStep.lsum perc.Showcase.PnlStep.cnt perc.LockSum.ssumS perc.CoreOwn.cv
+  perc.CoreTrade.capOf perc.CoreTrade.redOf perc.CoreLiq.closeCapOk perc.CoreLiq.closeCap allOk
+mcx-at = record { kdA = mcx-kA ; kdB = mcx-kB ; ab = refl ; kAe = refl ; kBe = refl ; ka8 = omega ; kb8 = omega ; k256 = omega
+  ; onA = refl ; onB = refl ; nr = λ z. absurd cc ; cp = refl ; pA = mcx-pA ; pB = mcx-pB ; p2 = record { pos = omega ; cap = omega }
+  ; nbA = refl ; nbB = refl ; mo = mcx-mo ; lA = refl ; lB = refl
+  ; fA = refl ; fB = refl ; sA = refl ; sB = refl ; oir = (omega, omega, omega, omega, λ z. omega) ; al = omega ; pL = omega ; pS = omega ; qp = omega
+  ; cL = omega ; cS = omega ; rc = (refl, refl) }
+
+-- the quote's spread (wide, 3.0 above the mark, 3.0 filled): 9.0, paid by the LP (18)
+pub mcx-amt : perc.CloseRun.spAmt aW dW1 ≡ 9000000
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CloseRun.spAmt perc.CloseRun.spDiff perc.CoreRefresh.mdc perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-amt = refl
+
+pub mcx-pay : native.Bool.leb 9000000 (fld 8 (perc.CloseRun.closeD7 aW 16 18 0 0 dW1) 18 88) ≡ true
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-pay = refl
+
+pub mcx-room : native.Bool.ltb (fld 8 (perc.CloseRun.closeD7 aW 16 18 0 0 dW1) 16 88 + 9000000) 18446744073709551616 ≡ true
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-room = refl
+
+pub mcx-im : perc.CloseRun.imRow aW 16 18 (perc.CloseRun.closeD7 aW 16 18 0 0 dW1)
+unfolding fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr perc.CoreRefresh.legB perc.CloseRun.closeD7 perc.CloseRun.closeD2 perc.CloseRun.aRedL perc.CloseRun.aRedS perc.CoreLiq.sarEffects perc.CoreRefresh.refreshVG perc.CoreTrade.reduceMkt perc.CoreLiq.debitEffects perc.CoreLiq.syncEffects svm.Contract.apply svm.Contract.apply1 svm.Account.put svm.Account.setData perc.CoreTrade.redClr perc.CoreTrade.redOf perc.CoreTrade.capOf perc.CoreRefresh.syncN perc.CoreRefresh.marg perc.CoreRefresh.syncV perc.CoreRefresh.effQ perc.CoreRefresh.mreq perc.CoreRefresh.mdc perc.CoreRefresh.adlDust perc.CoreRefresh.settleVG perc.CoreRefresh.realizeV perc.MatchFx.K perc.NonVacuity.fromOk perc.CoreTrade.spreadEffects perc.CoreTrade.spreadOn perc.CoreTrade.spreadAmt perc.CoreTrade.imCs allOk perc.CloseRun.imRow perc.CoreLiq.freshAt perc.CoreLiq.legFresh
+mcx-im = refl
+
+pub mcx-sp : perc.CloseRun.SpreadAt aW dW1 (perc.CloseRun.closeD7 aW 16 18 0 0 dW1) 16 18
+unfolding fld svm.Bytes.rd svm.Bytes.byte perc.CloseRun.spDiff perc.CloseRun.spPayer perc.CloseRun.spPayee perc.MatchFx.K perc.NonVacuity.fromOk
+mcx-sp = record { quote = λ z. omega ; mmim = λ z. absurd cc ; pay = rw mcx-amt ((native.Bool.leb-eq-true_iff _ _).0 mcx-pay)
+  ; room = rw mcx-amt ((native.Bool.ltb-eq-true_iff _ _).0 mcx-room) ; im = mcx-im }
+
+-- ==== the op-23 close succeeds through `match-close`
+pub mcx-close : (post : Db) × (perc.CoreMatch.tradeWithMatcher (fxQuote 3000000) ixCloseWide dbCloseWide ≡ ok post)
+unfolding svm.Bytes.rd svm.Bytes.byte svm.Account.key
+mcx-close = perc.MatchClose.match-close 102 (fxQuote 3000000) ixCloseWide dbCloseWide dW1 0 0
+  (unfold perc.MatchFx.K in refl) mcx-cpi (unfold perc.MatchFx.K perc.NonVacuity.fromOk in refl) refl refl
+  (unfold perc.MatchFx.K perc.NonVacuity.fromOk in refl) mcx-at mcx-sp

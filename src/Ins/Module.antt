@@ -8,7 +8,8 @@ from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌-◌, ◌/◌, ◌
 from native.Bool use leb, ltb, eqb
 from native.List use length, replicate
 from std.Bool use Bool, true, false, cond, ◌&&◌, ◌||◌, not
-from std.List use List, [], ◌∷◌
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use refl, ◌≡◌
 from svm.Bytes use rd, wr
 from svm.Account use Account, Db, Ix, key, isSigner, isWritable, isDup, nAccs, ixLen, fld, Res, ok, err, bind
 from svm.Contract use Eff, wfield, wlam, wzero, step, closeEffs
@@ -103,22 +104,32 @@ coreIx ix prog accs w s op amt = record
 -- ---- Op 1 Deposit. Accounts: 0 pool (W), 1 receipt (W), 2 owner (S), 3 dex (W), 4 mkt (W),
 -- 5 srcTok (W), 6 mint, 7 vaultPda (W), 8 tokProg, 9 percProg. Data [1, amount u64 (, minShares u64)].
 
--- combined NAV `I + F` (insurance pool) or `B` (buffer pool)
+-- u64 add saturating at u64::MAX (lean satAdd64: a > MAX − b ? MAX : a + b)
+unfoldable pub satAdd : ℕ → ℕ → ℕ
+satAdd a b = cond (ltb (U64 - 1 - b) a) (U64 - 1) (a + b)
+
+-- true NAV `I + F` (insurance pool) or `B` (buffer pool)
+unfoldable pub tNav : ℕ → Db → ℕ → ℕ
+tNav k db m = cond (eqb k 0) (fld 8 db m M_insurance + fld 8 db m M_insFronted) (fld 8 db m M_buffer)
+
+-- the NAV the program carries (032604b): `I + F` saturated at u64::MAX, or `B`
 unfoldable pub dNav : ℕ → Db → ℕ → ℕ
-dNav k db m = cond (eqb k 0) (fld 8 db m M_insurance + fld 8 db m M_insFronted) (fld 8 db m M_buffer)
+dNav k db m = cond (eqb k 0) (satAdd (fld 8 db m M_insurance) (fld 8 db m M_insFronted)) (fld 8 db m M_buffer)
 
--- shares minted for `amt` at total `S` and NAV `nav` (the first deposit locks DEAD_INS_SHARES)
+-- shares minted for `amt` at total `S` and true NAV `tn` (the first deposit locks DEAD_INS_SHARES); from
+-- 2^64 on, priced on half the amount over ceil(tn / 2), which never over-mints (032604b depositMintShares)
 unfoldable pub minted : ℕ → ℕ → ℕ → ℕ
-minted S nav amt = cond (eqb S 0) (amt - DEAD_INS_SHARES) (amt * S / nav)
+minted S tn amt = cond (eqb S 0) (amt - DEAD_INS_SHARES) (cond (ltb tn U64) (amt * S / tn) (amt / 2 * S / ((tn + 1) / 2)))
 
-unfoldable pub newTotal : ℕ → ℕ → ℕ → ℕ
-newTotal S nav amt = cond (eqb S 0) (nav + amt) (S + minted S nav amt)
+-- the new pool supply (the first deposit: the carried NAV plus the amount)
+unfoldable pub newTotal : ℕ → ℕ → ℕ → ℕ → ℕ
+newTotal S nav tn amt = cond (eqb S 0) (nav + amt) (S + minted S tn amt)
 
 unfoldable pub depositChecks : ℕ → Ix → Db → List (Bool × ℕ)
 depositChecks k ix db =
   let p = key ix 0 in let r = key ix 1 in let o = key ix 2 in let m = key ix 4 in
   let amt = rd 8 ix.ixd 1 in let minSh = cond (leb 17 (ixLen ix)) (rd 8 ix.ixd 9) 0 in
-  let nav = dNav k db m in let S = fld 8 db p P_totalShares in
+  let nav = dNav k db m in let tn = tNav k db m in let S = fld 8 db p P_totalShares in
   let fresh = eqb (fld 4 db r R_magic) 0 in
   let oldSh = cond fresh 0 (fld 8 db r R_shares) in
   (leb 10 (nAccs ix) && (eqb (ixLen ix) 9 || leb 17 (ixLen ix)), invalidInstructionData)
@@ -142,7 +153,6 @@ depositChecks k ix db =
   , (eqb (fld 4 db m M_magic) MAGIC_MARKET, invalidMagic)
   , (eqb (fld 8 db p P_marketId) (fld 8 db m M_marketId), marketMismatch)
   , (eqb (fld 1 db m M_status) STATUS_ACTIVE, invalidStatus)
-  , (not (eqb k 0) || ltb nav U64, arithmeticOverflow)
   , (not (eqb k 0) || mulDivOk nav (fld 2 db m M_maxFrontBps) BPS_DEN, arithmeticOverflow)
   , (not (eqb k 0) || leb (fld 8 db m M_insFronted) (nav * fld 2 db m M_maxFrontBps / BPS_DEN), invalidParams)
   , (eqb (db r).owner ix.prog, illegalOwner)
@@ -150,26 +160,26 @@ depositChecks k ix db =
   , (not (eqb S 0) || ltb DEAD_INS_SHARES amt, invalidParams)
   , (not (eqb S 0) || ltb (nav + amt) U64, arithmeticOverflow)
   , (eqb S 0 || ltb 0 nav, poolWipedOut)
-  , (eqb S 0 || mulDivOk amt S nav, arithmeticOverflow)
-  , (eqb S 0 || ltb 0 (amt * S / nav), invalidParams)
-  , (eqb S 0 || ltb (S + amt * S / nav) U64, arithmeticOverflow)
-  , (leb minSh (minted S nav amt), minSharesNotMet)
+  , (eqb S 0 || cond (ltb tn U64) (mulDivOk amt S tn) (mulDivOk (amt / 2) S ((tn + 1) / 2)), arithmeticOverflow)
+  , (eqb S 0 || ltb 0 (minted S tn amt), invalidParams)
+  , (eqb S 0 || ltb (S + minted S tn amt) U64, arithmeticOverflow)
+  , (leb minSh (minted S tn amt), minSharesNotMet)
   , (not fresh || isSigner ix 1, missingRequiredSignature)
   , (fresh || eqb (fld 4 db r R_magic) MAGIC_INS_RECPT, invalidMagic)
   , (fresh || eqb (fld 32 db r R_pool) p, poolMismatch)
   , (fresh || eqb (fld 32 db r R_owner) o, ownerMismatch)
-  , (ltb (oldSh + minted S nav amt) U64, arithmeticOverflow) ]))
+  , (ltb (oldSh + minted S tn amt) U64, arithmeticOverflow) ]))
 
 unfoldable pub depositEffects : ℕ → Ix → Db → List Eff
 depositEffects k ix db =
   let p = key ix 0 in let r = key ix 1 in let o = key ix 2 in let m = key ix 4 in
-  let amt = rd 8 ix.ixd 1 in let nav = dNav k db m in let S = fld 8 db p P_totalShares in
+  let amt = rd 8 ix.ixd 1 in let nav = dNav k db m in let tn = tNav k db m in let S = fld 8 db p P_totalShares in
   let fresh = eqb (fld 4 db r R_magic) 0 in
   let oldSh = cond fresh 0 (fld 8 db r R_shares) in
   let oldMin = cond fresh 0 (fld 8 db r R_minShares) in
-  let newSh = oldSh + minted S nav amt in
+  let newSh = oldSh + minted S tn amt in
   std.List.◌++◌ (cond fresh [ wzero r, wfield 4 r R_magic MAGIC_INS_RECPT, wfield 32 r R_pool p, wfield 32 r R_owner o ] [])
-  [ wfield 8 p P_totalShares (newTotal S nav amt)
+  [ wfield 8 p P_totalShares (newTotal S nav tn amt)
   , wfield 8 r R_shares newSh
   , wfield 4 r R_lastDepositBucket (ix.slot / 16 % 2 ^ 32)
   , wfield 8 r R_lastDepositSlot ix.slot
@@ -216,9 +226,10 @@ withdrawChecks k ix db =
   let curSh = fld 8 db r R_shares in let S = fld 8 db p P_totalShares in
   let cd = fld 8 db p P_cooldownSlots in let delay = fld 8 db p P_withdrawDelaySlots in
   let q = qOf db r in
-  (leb 10 (nAccs ix) && leb 9 (ixLen ix), invalidInstructionData)
+  (leb 10 (nAccs ix), invalidInstructionData)
   ∷ std.List.◌++◌ (nonDup ix 0 10) (std.List.◌++◌
-  [ (isWritable ix 0, invalidAccountData)
+  [ (leb 9 (ixLen ix), invalidInstructionData)
+  , (isWritable ix 0, invalidAccountData)
   , (isWritable ix 1, invalidAccountData)
   , (isSigner ix 2, missingRequiredSignature) ]
   (std.List.◌++◌ (poolChecks ix db p) (std.List.◌++◌
@@ -307,7 +318,6 @@ unfoldable pub requestChecks : ℕ → Ix → Db → List (Bool × ℕ)
 requestChecks k ix db =
   let p = key ix 0 in let r = key ix 1 in let req = rd 8 ix.ixd 1 in
   let S = fld 8 db p P_totalShares in let delay = fld 8 db p P_withdrawDelaySlots in
-  let live = liveMkt db (key ix 3) (fld 32 db p P_percolatorProg) p in
   std.List.◌++◌ ((leb 4 (nAccs ix), notEnoughAccountKeys) ∷ nonDup ix 0 4) (std.List.◌++◌
   [ (leb 9 (ixLen ix), invalidInstructionData)
   , (isWritable ix 1, invalidAccountData)
@@ -320,9 +330,9 @@ requestChecks k ix db =
   , (leb req (fld 8 db r R_shares), insufficientFunds)
   , (eqb (fld 8 db r R_pending) 0, withdrawAlreadyPending) ]
   (std.List.◌++◌ (mktLoads db (key ix 3) (fld 32 db p P_percolatorProg))
-  [ (not (live && eqb k 0) || ltb (dNav k db (key ix 3)) U64, arithmeticOverflow)
-  , (mulDivOk req (reqNav k ix db) S, arithmeticOverflow)
-  , (ltb (ix.slot + delay) U64, arithmeticOverflow) ])))))
+  [ (mulDivOk req (reqNav k ix db) S, arithmeticOverflow)
+  , (ltb (ix.slot + delay) U64, arithmeticOverflow)
+  , (not (db r).executable, svm.sBPF.Prog.E_IMMUTABLE) ])))))
 
 unfoldable pub requestEffects : ℕ → Ix → Db → List Eff
 requestEffects k ix db = let p = key ix 0 in let r = key ix 1 in let req = rd 8 ix.ixd 1 in
@@ -331,28 +341,24 @@ requestEffects k ix db = let p = key ix 0 in let r = key ix 1 in let req = rd 8 
   , wfield 8 r R_unlock (ix.slot + fld 8 db p P_withdrawDelaySlots)
   , wfield 8 r R_exitCap (req * reqNav k ix db / fld 8 db p P_totalShares) ]
 
+-- a handler's Prog program run as a function of the instruction (the clock timestamp and callee play no part)
+abbrev pub envOf : Ix → svm.sBPF.Prog.Env
+envOf ix = record { ix = ix ; ts = 0 ; callee = λ i d. err 0 }
+
+-- what Op 4 requires and writes (proved of its Prog program: perc.Prog.InsBridge.req-spec)
+unfoldable pub requestStep : Ix → Db → Res Db
+requestStep ix db = let k = kindOf ix db in step (requestChecks k ix db) (requestEffects k ix db) db
+
+-- Op 4 RequestWithdraw: THE PROG PROGRAM IS THE MODEL
 unfoldable pub requestWithdraw : Ix → Db → Res Db
-requestWithdraw ix db = let k = kindOf ix db in step (requestChecks k ix db) (requestEffects k ix db) db
+requestWithdraw ix db = svm.sBPF.Prog.runP (envOf ix) perc.Prog.Ins.requestP db
 
--- ---- Op 5 CancelWithdraw. Accounts: 0 receipt (W), 1 owner (S). Data [5].
+-- ---- Op 5 CancelWithdraw. Accounts: 0 receipt (W), 1 owner (S). Data [5]. THE PROG PROGRAM IS THE MODEL: its tests
+-- and writes are extracted from `perc.Prog.Ins.cancelP` (`svm.sBPF.ProgSpec`), not written by hand.
 unfoldable pub cancelChecks : Ix → Db → List (Bool × ℕ)
-cancelChecks ix db = let r = key ix 0 in
-  std.List.◌++◌ ((leb 2 (nAccs ix), notEnoughAccountKeys) ∷ nonDup ix 0 2)
-  [ (isWritable ix 0, invalidAccountData)
-  , (isSigner ix 1, missingRequiredSignature)
-  , (eqb (db r).owner ix.prog, illegalOwner)
-  , (eqb (len db r) REC_SIZE, invalidAccountData)
-  , (eqb (fld 4 db r R_magic) MAGIC_INS_RECPT, invalidMagic)
-  , (eqb (fld 32 db r R_owner) (key ix 1), ownerMismatch) ]
-
+cancelChecks ix db = (svm.sBPF.ProgSpec.ex (envOf ix) perc.Prog.Ins.cancelP (db, λ j. 0)).0
 unfoldable pub cancelEffects : Ix → Db → List Eff
-cancelEffects ix db = let r = key ix 0 in
-  [ wfield 8 r R_pending 0
-  , wfield 8 r R_requestSlot 0
-  , wfield 8 r R_unlock 0
-  , wfield 8 r R_exitCap 0
-  , wfield 8 r R_startSlot ix.slot ]
-
+cancelEffects ix db = svm.sBPF.ProgSpec.exE (envOf ix) perc.Prog.Ins.cancelP (db, λ j. 0)
 unfoldable pub cancel : Ix → Db → Res Db
 cancel ix db = step (cancelChecks ix db) (cancelEffects ix db) db
 
@@ -364,3 +370,43 @@ dispatch init core ix db = cond (leb 1 (ixLen ix)) (byOp (rd 1 ix.ixd 0)) (err i
     byOp op = cond (eqb op 0) (init ix db) (cond (eqb op 1) (deposit core ix db) (cond (eqb op 2) (withdraw core ix db)
       (cond (eqb op 3) (closeReceipt ix db) (cond (eqb op 4) (requestWithdraw ix db) (cond (eqb op 5) (cancel ix db)
       (err invalidInstruction))))))
+
+-- reading an extraction (svm.sBPF.ProgSpec)
+pub unfolding SPEC = (svm.sBPF.ProgSpec.ex, svm.sBPF.ProgSpec.exE, svm.sBPF.ProgSpec.evL, svm.sBPF.ProgSpec.kL, svm.sBPF.ProgSpec.wdataL,
+  svm.sBPF.ProgSpec.failOf, svm.sBPF.ProgSpec.accT, svm.sBPF.ProgSpec.iteL, svm.sBPF.Examples.seqs, svm.sBPF.Prog.binop, svm.sBPF.Prog.b2n, svm.sBPF.Prog.fits,
+  svm.sBPF.Prog.setL, svm.sBPF.Prog.canChange, svm.Contract.apply)
+
+pub dup0 : (ix : Ix) → isDup ix 0 ≡ false
+unfolding isDup svm.Account.mem
+dup0 ix = refl
+
+pub dup1 : (ix : Ix) → 2 ≤ nAccs ix → isDup ix 1 ≡ eqb (key ix 1) (key ix 0)
+unfolding isDup svm.Account.mem key
+dup1 ix h = go ix.accs h
+  where
+    go : (l : List ℕ) → 2 ≤ length l → svm.Account.mem (native.List.get_or l 1 0) (native.List.take 1 l) ≡ eqb (native.List.get_or l 1 0) (native.List.get_or l 0 0)
+    go [] h = absurd (omega h)
+    go (a ∷ []) h = absurd (omega h)
+    go (a ∷ (b ∷ r)) h = of (eqb b a)
+      where
+        of : (c : Bool) → (c || false) ≡ c
+        of true = refl
+        of false = refl
+
+-- what the program writes (whatever the tests decide)
+pub cancel-effs : (ix : Ix) (db : Db) → cancelEffects ix db ≡ [ wfield 8 (key ix 0) R_pending 0, wfield 8 (key ix 0) R_requestSlot 0
+  , wfield 8 (key ix 0) R_unlock 0, wfield 8 (key ix 0) R_exitCap 0, wfield 8 (key ix 0) R_startSlot ix.slot ]
+unfolding cancelEffects perc.Prog.Ins.cancelP SPEC
+cancel-effs ix db = refl
+
+-- OP 5'S PROMISE, over its Prog program: a passing cancel was signed by the receipt's recorded owner, on a receipt of
+-- this program, and it writes exactly the receipt's queue (pending, request slot, unlock, exit cap: 0) and restamps its
+-- start slot; nothing else changes
+pub cancel-promise : (ix : Ix) (db : Db) → svm.Account.allOk (cancelChecks ix db) ≡ true
+  → (isSigner ix 1 ≡ true) × (eqb (fld 32 db (key ix 0) R_owner) (key ix 1) ≡ true) × (eqb (db (key ix 0)).owner ix.prog ≡ true)
+    × (eqb (len db (key ix 0)) REC_SIZE ≡ true) × (cancelEffects ix db ≡ [ wfield 8 (key ix 0) R_pending 0, wfield 8 (key ix 0) R_requestSlot 0
+      , wfield 8 (key ix 0) R_unlock 0, wfield 8 (key ix 0) R_exitCap 0, wfield 8 (key ix 0) R_startSlot ix.slot ])
+unfolding cancelChecks perc.Prog.Ins.cancelP SPEC svm.Account.allOk len
+cancel-promise ix db h = let n2 : 2 ≤ nAccs ix = (native.Bool.leb-eq-true_iff 2 _).0 (grind_qf h) in
+  let d1 = dup1 ix n2 in let d0 = dup0 ix in
+  (grind_qf (h, d1, d0), grind_qf (h, d1, d0), grind_qf (h, d1, d0), grind_qf (h, d1, d0), cancel-effs ix db)

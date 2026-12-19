@@ -164,11 +164,24 @@ def core(accts, keys, mode, qty, ex, slot, kL, kS):
         rLL, rLS = g64(fA, LBf(kA) + 48), g64(fB, LBf(kB) + 48)
         redL, redS = side_cap_red(oiL, rML, rLL, qty), side_cap_red(oiS, rMS, rLS, qty)
         req(qty <= oiL and qty <= oiS and redL > 0 and redS > 0 and rML >= redL and rMS >= redS, 103)
-        req(rLL >= redL and rLS >= redS, 103)
-        oiL2, oiS2, rML2, rMS2 = oiL - qty, oiS - qty, rML - redL, rMS - redS
+        req(rLL >= redL and rLS >= redS and rML >= rLL and rMS >= rLS, 103)
+        oiL2, oiS2, rML0, rMS0 = oiL - qty, oiS - qty, rML - redL, rMS - redS
+        req(oiL2 <= rML0 and oiS2 <= rMS0, 103)
+        # 5803a0d (#237): a residual with close cap 0 is refused when the other leg keeps raw too, and folded into
+        # the reduction (auto-cleared) when the other leg closed in full
+        remL, remS = rLL - redL, rLS - redS
+        redL2, redS2 = redL, redS
+        if remL > 0:
+            capL = closecap(remL, oiL2, rML0)
+            if remS > 0: req(capL > 0, 103)
+            elif capL == 0: redL2 = rLL
+        if remS > 0:
+            capS = closecap(remS, oiS2, rMS0)
+            if remL > 0: req(capS > 0, 103)
+            elif capS == 0: redS2 = rLS
+        redL, redS = redL2, redS2
+        rML2, rMS2 = rML - redL, rMS - redS
         req(oiL2 <= rML2 and oiS2 <= rMS2, 103)
-        if rLL - redL > 0: req(closecap(rLL - redL, oiL2, rML2) > 0, 103)
-        if rLS - redS > 0: req(closecap(rLS - redS, oiS2, rMS2) > 0, 103)
         u64(m, 208, oiL2); u64(m, 216, oiS2); u64(m, 224, rML2); u64(m, 232, rMS2)
         u64(m, 240, derive_adl(oiL2, rML2)); u64(m, 248, derive_adl(oiS2, rMS2))
         debit_leg(m, fA, kA, redL, slot); debit_leg(m, fB, kB, redS, slot)
@@ -221,7 +234,7 @@ pub unfolding K = (perc.LiqFx.K, perc.CoreTrade.trade, perc.CoreTrade.tradeHead,
   perc.CoreTrade.spreadStep, perc.CoreTrade.spreadChecks, perc.CoreTrade.spreadEffects, perc.CoreTrade.spreadOn, perc.CoreTrade.spreadAmt,
   perc.CoreTrade.feeStep, perc.CoreTrade.feeChecks, perc.CoreTrade.feeEffects, perc.CoreTrade.premOn, perc.CoreTrade.premV, perc.CoreTrade.premEffects,
   perc.CoreTrade.rawAdd, perc.CoreTrade.rawAddOk, perc.CoreTrade.openV, perc.CoreTrade.openMkt, perc.CoreTrade.imCs,
-  perc.CoreTrade.capOf, perc.CoreTrade.redOf, perc.CoreTrade.redOk, perc.CoreTrade.reduceCs, perc.CoreTrade.reduceMkt)
+  perc.CoreTrade.capOf, perc.CoreTrade.redOf, perc.CoreTrade.redOk, perc.CoreTrade.redClr, perc.CoreTrade.capCs, perc.CoreTrade.reduceCs, perc.CoreTrade.reduceMkt)
 """]
 def pfl(owner, cap, legs): return mk_pfl(owner, cap, sum(l[6] for l in legs), sum(l[4] for l in legs), sum(l[5] for l in legs), legs)
 cases = [
@@ -245,6 +258,11 @@ cases = [
   # A pays the spread, so A's IM is checked after the reduce (2.0 left: IM 10 > 7.6) -> refused (insufficientMargin)
   ("CloseBelowIm", 1, 1_000_000, 49_500_000, [(1, 3_000_000, 1_000_000_000, 0, 7_500_000, 15_000_000, 7_500_000, 400)],
       [(2, 3_000_000, 1_000_000_000, 0, 7_500_000, 15_000_000, 7_500_000, 400)], (3_000_000, 3_000_000, 3_000_000, 3_000_000, 2), 100_000),
+  # #237 (5803a0d): long (oi 4, raw 4, leg 1) vs short (oi 4, raw 6, leg 3), qty 1: the long closes in full and the
+  # short's residual 1 has close cap floor(1·3/4) = 0, so it is auto-cleared: oiShort 3, rawShort 3, the leg flat
+  ("CloseAutoClear", 1, 1, 50_000_000, [(1, 1, 1_000_000_000, 0, 0, 0, 0, 400)], [(2, 3, 1_000_000_000, 0, 0, 0, 0, 400)], (4, 4, 4, 6, 2)),
+  # both legs keep raw and the short's residual has close cap 0: refused (103)
+  ("CloseDustRefused", 1, 1, 50_000_000, [(1, 2, 1_000_000_000, 0, 0, 0, 0, 400)], [(2, 3, 1_000_000_000, 0, 0, 0, 0, 400)], (4, 4, 4, 6, 2)),
   # the same portfolio closing ALL of the leg at the same price passes (no IM left)
   ("CloseAllBelowIm", 1, 3_000_000, 49_500_000, [(1, 3_000_000, 1_000_000_000, 0, 7_500_000, 15_000_000, 7_500_000, 400)],
       [(2, 3_000_000, 1_000_000_000, 0, 7_500_000, 15_000_000, 7_500_000, 400)], (3_000_000, 3_000_000, 3_000_000, 3_000_000, 2), 100_000),

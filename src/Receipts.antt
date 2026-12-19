@@ -78,7 +78,8 @@ core-others fresh mc ix db post h pt p22 k n nt n22 mk = sp0 (perc.Global.run-sp
     sp (inl (inl r)) = rf r
     sp (inl (inr (inl m))) = rw (m.frame k (ne 0 m.oD) (ne 1 m.oM)) (refl, refl, omega)
     sp (inl (inr (inr (inl w)))) = rw (w.frame k (ne 0 w.oM)) (refl, refl, omega)
-    sp (inl (inr (inr (inr (inr t))))) = rw (perc.CoreStage.chain-frameO t.ch k n) (refl, refl, omega)
+    sp (inl (inr (inr (inr (inr (inl t)))))) = rw (perc.CoreStage.chain-frameO t.ch k n) (refl, refl, omega)
+    sp (inl (inr (inr (inr (inr (inr c)))))) = rw (perc.CoreStage.chain-frameO c.ch k n) (refl, refl, omega)
     sp (inl (inr (inr (inr (inl l))))) =
       let e1 : l.mid k ≡ db k = perc.CoreStage.chain-frameO l.ch k n in
       rw (lt l.tr e1) (refl, refl, omega)
@@ -106,9 +107,9 @@ sign-of ss o k e m = rw ((eqb-eq-true_iff _ _).0 e) m
 pub touch-cancel : (ix : Ix) (db : Db) (r : ℕ) → allOk (perc.Ins.Module.cancelChecks ix db) ≡ true
   → mem r (svm.Trace.dataFoot (perc.Ins.Module.cancelEffects ix db)) ≡ true → signedBy ix db r
 touch-cancel ix db r c m =
-  let e : r ≡ key ix 0 = (eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.cancelEffects svm.Trace.dataFoot mem in grind_qf m) in
+  let e : r ≡ key ix 0 = (eqb-eq-true_iff _ _).0 (unfold svm.Trace.dataFoot mem in grind_qf (rw (perc.Ins.Module.cancel-effs ix db) at m)) in
   let u : (eqb (fld 32 db (key ix 0) perc.Ins.Layout.R_owner) (key ix 1) ≡ true) × (svm.Account.isSigner ix 1 ≡ true)
-    = unfold perc.Ins.Module.cancelChecks perc.Ins.Module.nonDup allOk in grind_qf c in
+    = let q = perc.Ins.Module.cancel-promise ix db c in (q.1, q.0) in
   rw e (sign-of ix.signers _ _ u.0 (unfold svm.Account.isSigner in u.1), inl refl)
 
 pub touch-close : (ix : Ix) (db : Db) (r : ℕ) → allOk (perc.Ins.Module.closeChecks ix db) ≡ true
@@ -235,11 +236,11 @@ ins-receipt I P ix db post r pi h o l mg =
           svm.Trace.close-lamUp db r (key ix 0) (key ix 1) _ (unfold svm.Contract.closeEffs svm.Trace.dataFoot mem in grind_qf m)
             ((eqb-eq-false_iff _ _).1 (svm.Account.nonDup-ne ix 1 0 u.0 omega (omega u.1))))
     go true false false false false true o5 hg =
-      ins-local ix _ _ db post r hg (λ c m. touch-request (perc.Ins.Module.kindOf ix db) ix db r c m)
+      ins-local ix _ _ db post r (unfold perc.Ins.Module.requestStep in (sym (perc.Prog.InsBridge.req-spec ix db) ∙ hg)) (λ c m. touch-request (perc.Ins.Module.kindOf ix db) ix db r c m)
         (λ c m. svm.Trace.noLam-lamUp r _ db (unfold perc.Ins.Module.requestEffects svm.Serial.noLam in refl))
     go true false false false false false true hg =
       ins-local ix _ _ db post r hg (λ c m. touch-cancel ix db r c m)
-        (λ c m. svm.Trace.noLam-lamUp r _ db (unfold perc.Ins.Module.cancelEffects svm.Serial.noLam in refl))
+        (λ c m. svm.Trace.noLam-lamUp r _ db (rw (perc.Ins.Module.cancel-effs ix db) (unfold svm.Serial.noLam in refl)))
     go true false false false false false false hg = absurd cc
 
 -- a module CPI keeps every account owned by a registry program other than Core (and not a token program)

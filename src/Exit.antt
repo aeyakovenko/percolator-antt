@@ -242,11 +242,13 @@ exit-bounds I P s ix L i1 i3 =
 -- is not frozen and holds the quote mint) has a transaction it signs that SUCCEEDS through the world and
 -- pays EXACTLY the module's payout into its destination. Core's and the token program's requires are
 -- not assumed: they follow from the invariants (payout ≤ market cash ≤ Dex total ≤ vaultBalance ≤ vault).
-pub ins-exit-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g s : svm.Trace.St)
+-- ... and the world's run of the withdrawal, whose written-back result is that step's post-state
+pub ins-exit-step : (I : perc.Global.Ids) (P : perc.Global.Params) (g s : svm.Trace.St)
   → perc.Global.AllP (perc.Global.DexCons I.core) g.db → perc.Solvency.Inv2 I.core (perc.Global.world I P) g.db → perc.Buckets.Inv3 I.core g.db
   → svm.Trace.Reach (perc.Global.world I P) g s → (ix : Ix) → LpExit I P s ix
   → (s' : svm.Trace.St) × svm.Trace.Step (perc.Global.world I P) s s' × (svm.Spl.amount s'.db (key ix 5) ≡ svm.Spl.amount s.db (key ix 5) + perc.Liveness.wPay ix s.db)
-ins-exit-trace I P g s ig1 ig2 ig3 r ix L =
+    × ((post : Db) × ((perc.Global.world I P).run ix.prog ix s.db ≡ svm.Account.ok post) × (s'.db ≡ svm.Account.commit (std.List.◌++◌ ix.writable []) s.db post))
+ins-exit-step I P g s ig1 ig2 ig3 r ix L =
   let db = s.db in
   let i1 = perc.Global.dex-conservation-trace I P g s ig1 r in
   let i2 = perc.Solvency.backing-trace I P g s ig2 r in
@@ -276,3 +278,9 @@ ins-exit-trace I P g s ig1 ig2 ig3 r ix L =
   let poolSig : svm.Trace.sigOk (perc.Global.base I P) I.ins ix.signers [ key ix 0 ] ≡ true
     = unfold svm.Trace.sigOk svm.Trace.allK perc.Global.base in grind_qf (L.poolPda, (eqb-eq-true_iff _ _).1 L.poolOfIns) in
   perc.Liveness.ins-withdraw-live I P s ix L.prog L.core9 L.slot L.op2 L.sig poolSig L.ins L.pay L.pos cw tc n89 n8p L.dstFunded
+
+pub ins-exit-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g s : svm.Trace.St)
+  → perc.Global.AllP (perc.Global.DexCons I.core) g.db → perc.Solvency.Inv2 I.core (perc.Global.world I P) g.db → perc.Buckets.Inv3 I.core g.db
+  → svm.Trace.Reach (perc.Global.world I P) g s → (ix : Ix) → LpExit I P s ix
+  → (s' : svm.Trace.St) × svm.Trace.Step (perc.Global.world I P) s s' × (svm.Spl.amount s'.db (key ix 5) ≡ svm.Spl.amount s.db (key ix 5) + perc.Liveness.wPay ix s.db)
+ins-exit-trace I P g s ig1 ig2 ig3 r ix L = let x = ins-exit-step I P g s ig1 ig2 ig3 r ix L in (x.0, x.1, x.2)

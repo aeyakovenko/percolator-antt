@@ -634,8 +634,10 @@ own-inv2 core w ix db post (inl o) pc nt n22 a = moves-keeps core w db post _ _ 
 own-inv2 core w ix db post (inr (inl m)) pc nt n22 a = moves-keeps core w db post _ _ _ (own-moveM core w ix db post m pc nt) a
 own-inv2 core w ix db post (inr (inr (inl x))) pc nt n22 a = moves-keeps core w db post _ _ _ (own-moveS core w ix db post x pc nt) a
 own-inv2 core w ix db post (inr (inr (inr (inl l)))) pc nt n22 a = liq-inv2 core w ix db post l pc nt n22 a
-own-inv2 core w ix db post (inr (inr (inr (inr t)))) pc nt n22 a =
+own-inv2 core w ix db post (inr (inr (inr (inr (inl t))))) pc nt n22 a =
   movesG-keeps core w db post _ _ 0 0 (movesG-cast core w db post _ _ _ _ 0 0 (chainG core w ix.prog (key ix 0) (vaultKey db (key ix 0)) t.ch pc nt refl) t.dv0 refl) omega a
+own-inv2 core w ix db post (inr (inr (inr (inr (inr c))))) pc nt n22 a =
+  movesG-keeps core w db post _ _ 0 0 (movesG-cast core w db post _ _ _ _ 0 0 (chainG core w ix.prog (key ix 0) (vaultKey db (key ix 0)) c.ch pc nt refl) c.dv0 refl) omega a
 
 abbrev pub CoreMove : ℕ → World → Db → Db → Ix → Type 0
 CoreMove core w db post ix = (Moves core w db post (key ix 0) (key ix 5) (svm.Bytes.rd 8 ix.ixd 1)

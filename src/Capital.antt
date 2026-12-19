@@ -67,7 +67,7 @@ bk-mkt (inr (inr x)) = inr (x.0, x.1)
 
 -- how a Core op may lower a portfolio `r`: its owner's op 7 on it, or a refresh of one of its legs
 abbrev pub CapEsc : Ix → Db → ℕ → Type 0
-CapEsc ix db r = ((r ≡ key ix 1) × (rd 1 ix.ixd 0 ≡ 7) × (mem (fld 32 db r F_owner) ix.signers ≡ true)) ⊎ ((r ≡ key ix 2) × (rd 1 ix.ixd 0 ≡ 10))
+CapEsc ix db r = ((r ≡ key ix 1) × (rd 1 ix.ixd 0 ≡ 7) × (mem (fld 32 db r F_owner) ix.signers ≡ true)) ⊎ ((r ≡ key ix 2) × ((rd 1 ix.ixd 0 ≡ 10) ⊎ (rd 1 ix.ixd 0 ≡ 13)))
   ⊎ (((rd 1 ix.ixd 0 ≡ 12) × perc.CoreLiqPost.LiqCE ix db r) ⊎ (((rd 1 ix.ixd 0 ≡ 11) × perc.CoreTradePost.TCE ix db r)
   ⊎ ((rd 1 ix.ixd 0 ≡ 23) × perc.CoreMatchPost.MCE ix db r)))
 
@@ -144,7 +144,7 @@ own-capO core ix db post r R l = go (own-capSP ix.prog db post (key ix 0) (key i
   where
     go : CapR (db r) (post r) ⊎ ((r ≡ key ix 2) × (0 < R.sp.dnC)) → CapR (db r) (post r) ⊎ CapEsc ix db r
     go (inl c) = inl c
-    go (inr x) = inr (inr (inl (x.0, R.dnOp x.1)))
+    go (inr x) = inr (inr (inl (x.0, inl (R.dnOp x.1))))
 
 -- A RESOLVE OR A WIND-DOWN TOUCHES NO PORTFOLIO
 -- A TRANSFER STEP LOWERS ONLY ITS PAYER F, BY ITS `amt`; THE PAYEE ONLY GAINS
@@ -197,7 +197,12 @@ own-cap core ix db post r (inr (inl m)) pc nt n22 ow l = inl (rw (m.frame r (ne 
 own-cap core ix db post r (inr (inr (inl w))) pc nt n22 ow l =
   inl (rw (w.frame r ((eqb-eq-false_iff _ _).1 (λ e. let z : 464 ≡ 976 = sym w.lM ∙ ap (λ x. length (db x).bytes) (sym e) ∙ l in absurd cc))) (cap-pre.rf (db r)))
 
-own-cap core ix db post r (inr (inr (inr (inr T)))) pc nt n22 ow l = tg (chain-cap ix.prog (key ix 0) r T.ch l)
+own-cap core ix db post r (inr (inr (inr (inr (inr C))))) pc nt n22 ow l = tc (chain-cap ix.prog (key ix 0) r C.ch l)
+  where
+    tc : CapR (db r) (post r) ⊎ perc.CoreClearPost.ClrCE ix r → CapR (db r) (post r) ⊎ CapEsc ix db r
+    tc (inl c) = inl c
+    tc (inr z) = inr (inr (inl (z, inr C.op)))
+own-cap core ix db post r (inr (inr (inr (inr (inl T))))) pc nt n22 ow l = tg (chain-cap ix.prog (key ix 0) r T.ch l)
   where
     tg : CapR (db r) (post r) ⊎ perc.CoreTradePost.TCE ix db r → CapR (db r) (post r) ⊎ CapEsc ix db r
     tg (inl c) = inl c
@@ -253,9 +258,9 @@ Op7On I r cix = (cix.prog ≡ I.core) × (rd 1 cix.ixd 0 ≡ 7) × (key cix 1 �
 
 -- the first instruction that breaks `CapR` for a portfolio: the owner acted, through a Core op 7 on `r`
 -- (the instruction itself, or a module's CPI), and until then the portfolio was `CapR`
--- a Core op 10 (RefreshLeg) of a leg of portfolio `r` (its account 2): permissionless; it may settle a loss
+-- a Core op 10 (RefreshLeg) or op 13 (ClearDeadLeg) of a leg of portfolio `r` (its account 2): permissionless; it may settle a loss
 abbrev pub Op10On : perc.Global.Ids → ℕ → Ix → Type 0
-Op10On I r cix = (cix.prog ≡ I.core) × (rd 1 cix.ixd 0 ≡ 10) × (key cix 2 ≡ r)
+Op10On I r cix = (cix.prog ≡ I.core) × ((rd 1 cix.ixd 0 ≡ 10) ⊎ (rd 1 cix.ixd 0 ≡ 13)) × (key cix 2 ≡ r)
 
 -- a Core op 12 (Liquidate) of portfolio `r` as the victim (its account 2): permissionless; its escape below
 -- carries the protocol's rule (`LiqOk`: under maintenance margin or bankrupt once settled to the current k
@@ -439,42 +444,3 @@ pub capital-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm.Tr
   → CapR (g.db r) (d.db r) ⊎ svm.Trace.reachHas rc (CapFirst I P (g.db r) r)
 capital-trace I P g d rc r o l lp = svm.Trace.watch-reach (perc.Global.world I P) r CapR (CapFirst I P (g.db r) r) cap-pre g d (cap-watch I P r (g.db r) o l) lp rc
 
--- COROLLARY: when the portfolio's recorded owner (at `g`) is the PDA of a registry program `q` (as the
--- vault's own portfolio is the vault's), the instruction that lowers it is `q`'s instruction — or a refresh
--- of one of its legs (which only settles that leg's loss)
-pub cap-pda-only : (I : perc.Global.Ids) (P : perc.Global.Params) (a0 : Account) (r : ℕ) (ix : Ix) (d p : Db) (q : ℕ)
-  → mem q (perc.Global.world I P).regIds ≡ true → P.isPda (rd 32 a0.bytes F_owner) ≡ true → P.pdaOf (rd 32 a0.bytes F_owner) ≡ q
-  → CapFirst I P a0 r ix d p → (ix.prog ≡ q) ⊎ (((cix : Ix) × Op10On I r cix)
-      ⊎ (((Op12V I r ix × perc.CoreLiq.LiqOk ix d) ⊎ ((cix : Ix) × Op12V I r cix × ((d : Db) × perc.CoreLiq.LiqOk cix d))) ⊎ (Op23L I r ix d ⊎ ((cix : Ix) × (d : Db) × Op23L I r cix d × (rd 32 (d r).bytes 112 ≡ rd 32 a0.bytes 112)))))
-unfolding perc.Global.world
-cap-pda-only I P a0 r ix d p q mq pd po m = go m.0
-  where
-    go : CapX I P a0 r ix d → (ix.prog ≡ q) ⊎ (((cix : Ix) × Op10On I r cix)
-      ⊎ (((Op12V I r ix × perc.CoreLiq.LiqOk ix d) ⊎ ((cix : Ix) × Op12V I r cix × ((d : Db) × perc.CoreLiq.LiqOk cix d))) ⊎ (Op23L I r ix d ⊎ ((cix : Ix) × (d : Db) × Op23L I r cix d × (rd 32 (d r).bytes 112 ≡ rd 32 a0.bytes 112)))))
-    go (inr x) = inr x
-    go (inl (inr x, c)) = inl (sym x.1 ∙ po)
-    go (inl (inl x, c)) =
-      let rp : svm.Trace.regPda (perc.Global.world I P) (rd 32 a0.bytes F_owner) ≡ true
-        = unfold svm.Trace.regPda in rw (pd, po) (grind_qf mq) in
-      let y = svm.Trace.signersOk-pda (perc.Global.world I P) ix.signers _ m.2 rp in
-      absurd (let z : true ≡ false = rw x at y in cc)
-
--- COROLLARY: a portfolio that has no pinned matcher context (offset 112 is 0 at `g`) is never lowered as an
--- op-23 LP: the first instruction that lowers it is one of the other escapes
-pub unpinned-not-lp : (I : perc.Global.Ids) (P : perc.Global.Params) (a0 : Account) (r : ℕ) (ix : Ix) (d p : Db)
-  → rd 32 a0.bytes 112 ≡ 0 → CapFirst I P a0 r ix d p
-  → (OwnerAct P a0 ix × ((cix : Ix) × (Op7On I r cix ⊎ (Op12L I r cix ⊎ Op11On I r cix)))) ⊎ (((cix : Ix) × Op10On I r cix)
-      ⊎ ((Op12V I r ix × perc.CoreLiq.LiqOk ix d) ⊎ ((cix : Ix) × Op12V I r cix × ((d : Db) × perc.CoreLiq.LiqOk cix d))))
-unpinned-not-lp I P a0 r ix d p z m = go m.0
-  where
-    go : CapX I P a0 r ix d → (OwnerAct P a0 ix × ((cix : Ix) × (Op7On I r cix ⊎ (Op12L I r cix ⊎ Op11On I r cix)))) ⊎ (((cix : Ix) × Op10On I r cix)
-      ⊎ ((Op12V I r ix × perc.CoreLiq.LiqOk ix d) ⊎ ((cix : Ix) × Op12V I r cix × ((d : Db) × perc.CoreLiq.LiqOk cix d))))
-    go (inl x) = inl x
-    go (inr (inl x)) = inr (inl x)
-    go (inr (inr (inl x))) = inr (inr x)
-    go (inr (inr (inr (inl o)))) =
-      let e : fld 32 d r 112 ≡ 0 = unfold fld in m.1.6 ∙ z in
-      let y : eqb 0 0 ≡ false = rw e at o.4 in absurd cc
-    go (inr (inr (inr (inr x)))) =
-      let e : fld 32 x.1 r 112 ≡ 0 = unfold fld in x.3 ∙ z in
-      let y : eqb 0 0 ≡ false = rw e at x.2.4 in absurd cc

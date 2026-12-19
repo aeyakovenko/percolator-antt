@@ -33,7 +33,6 @@ This is an experimental port and has not been audited. The state below is at the
 - `pb-sp`, `sar-mq`, `sf-eq` and `pair-cap-sp` carry B's bounds across A's refresh.
 - **`PB2`** (with `pb2-of`) is the pair facts: from LS / Inv3 over the list [A, B].
 - **`second-refresh`**: B's refresh after A's, from facts at the pre-state.
-- **`red-eq`**: the reduce's checks read only state that neither refresh touches.
 - **`debit-sync-pass`** and **`close-mid`** (steps 3-7).
 - **`CloseAt`** is the record of facts a close needs; all of them can be checked at the starting state.
 - **`close-run`**: `tradeClose` steps 1-7 pass and reduce to `closeRest`.
@@ -58,40 +57,52 @@ Fixture `MargOvFx` (`mov-out`) shows a refresh overflowing outside this invarian
 
 ## Temporary premises
 
-- **HDR-ROOM** (`Room`, TEMP in slop_check): each header margin total has 2^60 to spare. It can be checked at the pre-state.
-  - To discharge it: thread `MargAt` per op as an op-level invariant in `LegW`. The per-step route is impossible because a debit breaks `FlatAt` until its sync, and every op syncs right after each debit. Then Σ over 8 slots ≤ 8·2^60 < 2^64.
-  - The team-lead decided on the honest route: no pre-state shortcut.
-- **Config premises**, as listed in `PB`. Put them in ONE genesis clause `MarketCfg` (maxFrontBps ≤ 10000, MM/IM bps ≤ 10000, minMm ≤ 1e17, the OI cap), plus a frame lemma that no ported op writes those fields.
+- **HDR-ROOM**: DONE (discharged). `MargTrace.marg-trace` (TRACE) keeps `MargW` = `LegW` × `AllMkt` × `MO` over every
+  step of the world (Core ops incl. op 12 takeover / ADL and op 23, module CPIs into Core, third-party CPIs, reaps).
+  `MO`: every Core portfolio's header MM / IM ≤ the sums of its in-use slots' margins, flat slots 0, each slot ≤ 2^60;
+  `marg-room` turns that into `Room`. `CloseAt` now takes `mo : MO core d0` (an invariant) instead of `roomA` / `roomB`.
+  `AllMkt` (every Core market's `OiR` + `MarketCfg`) is a genesis premise of the trace theorem. Non-vacuity: `MargFx`
+  (`nv-marg-trace`: MargW at the end of the op-23 open, legs open on both sides); `CloseRunFx.crx-mo`.
+- **Config premises** (done: `MarketOi.MarketCfg` genesis clause: `MktO` now carries
+  `CfgEq`, `SP.keep` the four fields), as listed in `PB`. Put them in ONE genesis clause `MarketCfg` (maxFrontBps ≤ 10000, MM/IM bps ≤ 10000, minMm ≤ 1e17, the OI cap), plus a frame lemma that no ported op writes those fields.
   - Upstream init only requires minMm > 0.
 
 ## Next (in order)
 
-1. MarginSum + FlatM: per op (close, open, hand, net/match, liq, refresh, claim, clear), then into `LegW`.
-2. The spread rows and IM row for exec ≠ mark, which is every AMM fill.
+1. ~~MarginSum + FlatM~~ DONE (`marg-trace`, see HDR-ROOM above).
+2. ~~The spread rows and IM row for exec ≠ mark~~ DONE: `CloseRun.close-off-mark` with `SpreadAt` (AMM-QUOTE band + mm ≤ im at d0; SPREAD / IM-GATE at `closeD7`); non-vacuity `crxo-close`. Open: derive the payee's room from INV-3.
    - Payee overflow follows from `pair-cap-sp`.
    - For a full close, the payer's capital at d7 is ≥ cap + lock_j − capDeb at d0.
    - Under the clamp, the slip needs mmBps ≤ imBps (a config fact).
    - Core's `execPriceClamp` belongs inside AMM-QUOTE.
-3. Lift to op 23 (the matcher CPI), then the world / TRACE.
+3. ~~Lift to op 23~~ DONE (`MatchClose.match-close`, non-vacuity `MatchCloseFx.mcx-close`); open: CloseAt transport from the pre-CPI state. Partial: `ExitTrace.exit-a-trace` shows ONE op-23 close is a world step (CloseInv from the trace invariants via `CloseInv.closeat-of`), with CloseObs / AMM-QUOTE at the post-CPI state and SPREAD / IM-GATE at the settled state. Not F1 EXIT (a) yet: no flat-after clause, no full exit tx (op 10s, op 23 per leg, op 7), no top-up route, mid-state premises (STEP in promises.txt).
    - Do NOT pass `CloseAt` as a premise. Itemize it, with TEMP premises at top level.
    - Consider sequencing the exit as single-instruction transactions in one slot (op 10, op 10, op 23, op 7) so that every intermediate state is a `Reach` state.
 4. Port OracleAmmQuote, which discharges AMM-QUOTE.
 
 ## Decisions (team-lead)
 
-- **Follow upstream 5803a0d.** ABI is unchanged.
+- **Follow upstream 5803a0d.** ABI is unchanged. **Done:** `redClr` / `capCs` in `tradeClose`, fixtures
+  `CloseAutoClear` / `CloseDustRefused`, hInv (pre-sweep) derived by `red-room`, the post-sweep row by `clr-facts`
+  (upstream proves that one too: `sweep_preserves_oi_le_raw`), `rc-fullA` /
+  `rc-fullB` discharge `ResCap` for full closes.
   - #236: reduceCs checks both residual close caps only when both legs keep raw.
   - #237: a 0-cap survivor is auto-cleared with Op 13 ACTIVE accounting.
   - New require: side raw ≥ leg raw (103).
   - Then drop `ResCap` from `reduce-pass` and DERIVE hInv (oi − qty ≤ raw − red), which upstream only assumes. That is a SHOWDOWN win.
-- **Put op 13 in the world.** ADL-made 0-cap legs (#192) still need it.
-  - Hoist the dispatch handler equation into Global first. The split is currently triplicated: `LegTrace.CoreL`, `PnlTrace` `run-splitW` / `invoke-splitW`, and `Global`.
+- **Op 13 is in the world** (done: `CPost13`, every TRACE theorem carries it; ADL-made 0-cap legs, #192, can leave by it).
+  - Dispatch split hoisted (done): `Global.CoreEqG` / `run-eq` / `invoke-eq` is the one case analysis; `run-split`,
+    `invoke-run-split`, LegTrace's `run-splitL` / `invoke-splitL`, PnlTrace's `run-splitW` / `invoke-splitW` and
+    DebtTrace's `run-splitF` are maps of it (`eq-own`, `eqL`, `eqW`). A new op is one case there plus its maps.
 - **Lift the "no third-party CPI into Core" restriction** in Global/world.
 
 ## IM gate
 
 - Fixtures `CloseBelowIm` (refused, 107) and `CloseAllBelowIm` (passes) exist, single-leg.
-- The two-market cross fixture (both leg orders, plus the boundary pair) is NOT built. Nothing has been filed.
+- The two-market cross fixture is built (`CrossFx`, tools/gen_cross.py; model = Python port): big-leg-first passes,
+  small-leg-first 107 with its boundary pair, and equal legs between MM and IM are refused in BOTH orders. So F1 carries
+  the named premise "equity ≥ IM left + spread for some leg order, else a top-up (outside funds)". Not filed upstream:
+  the IM gate on a spread-paying reduce is the protocol's rule, not a defect.
 - If a top-up works, F1 carries "needs outside funds" as a named premise.
 
 ## #236 counts (one enumeration)

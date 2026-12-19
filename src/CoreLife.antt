@@ -118,7 +118,9 @@ wind-post ix db post op h =
     ; lam = λ k. rw (← q.1) (svm.Serial.apply-lamports es db k (unfold svm.Serial.noLam in refl))
     ; miss = λ w o d. rw (← q.1) (svm.Contract.fld-apply-miss es db (key ix 0) o w
         (unfold svm.Contract.missesAll svm.Contract.misses in grind_qf (mo o w d)))
-    ; oiR = λ o. rw (← q.1) (perc.CoreRefresh.oir-miss es db (key ix 0) (unfold perc.CoreRefresh.oiQuiet svm.Contract.missesAll svm.Contract.misses in grind_qf (svm.Account.eqb-refl (key ix 0))) o) }
+    ; oiR = λ o. let lM : length (db (key ix 0)).bytes ≡ 464 = unfold perc.Ins.Module.len in (native.Bool.eqb-eq-true_iff _ _).0 c.1 in
+        let s1 : fld 1 (svm.Contract.apply es db) (key ix 0) 4 ≡ 1 = simp (svm.Contract.fx, lM) refl in
+        rw (← q.1) (perc.CoreRefresh.oir-off es db (key ix 0) 1 (unfold perc.CoreRefresh.oiQuiet0 svm.Contract.missesAll svm.Contract.misses in grind_qf (svm.Account.eqb-refl (key ix 0))) s1 (λ z. absurd cc) o) }
   where
     mo : (o w : ℕ) → hdrFree o w ≡ true → (leb (o + w) 4 || leb (4 + 1) o) ≡ true
     mo o w d = unfold hdrFree in grind_qf d
@@ -172,6 +174,8 @@ pub record MPost (ix : Ix) (db post : Db) : Type 0 where
   pub insI : fld 8 post (key ix 0) 104 + fld 8 db (key ix 1) 184 ≡ fld 8 db (key ix 0) 104 + fld 8 post (key ix 1) 184
   pub bufB : fld 8 post (key ix 0) 128 + fld 8 db (key ix 1) 400 ≡ fld 8 db (key ix 0) 128 + fld 8 post (key ix 1) 400
   pub oiR : perc.CoreRefresh.OiR db (key ix 1) → perc.CoreRefresh.OiR post (key ix 1)
+  pub cfg : (fld 2 post (key ix 1) 6 ≡ fld 2 db (key ix 1) 6) × (fld 8 post (key ix 1) 128 ≡ fld 8 db (key ix 1) 128)
+    × (fld 8 post (key ix 1) 136 ≡ fld 8 db (key ix 1) 136) × (fld 8 post (key ix 1) 296 ≡ fld 8 db (key ix 1) 296)
 
 pub resolve-post : (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 16 → resolveMkt ix db ≡ ok post → MPost ix db post
 unfolding resolveMkt resolveSw
@@ -212,9 +216,15 @@ resolve-post ix db post op h =
     ; own = λ k. rw pe (svm.Contract.apply-owner es db k) ; len = λ k. rw pe (svm.Contract.apply-length es db k)
     ; lam = λ k. rw pe (svm.Serial.apply-lamports es db k (unfold resolveEffects svm.Serial.noLam in refl))
     ; keep = rw pe (P.6, P.7, P.8, P.9, P.10, P.11, P.12, P.13, P.14)
-    ; oiR = λ o. rw pe (perc.CoreRefresh.oir-miss es db M (unfold perc.CoreRefresh.oiQuiet resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md)) o)
+    ; oiR = λ o. let s2 : fld 1 (svm.Contract.apply es db) M 4 ≡ 2 = unfold resolveEffects in simp (svm.Contract.fx, dm, md, lD, lM) refl in
+        rw pe (perc.CoreRefresh.oir-off es db M 2 (unfold perc.CoreRefresh.oiQuiet0 resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md)) s2 (λ z. absurd cc) o)
     ; sum5 = rw (pe, P.0, P.1, P.2, P.3, P.10) (omega S.0)
-    ; insI = rw (pe, P.0, P.4) S.1 ; bufB = rw (pe, P.3, P.5) S.2 }
+    ; insI = rw (pe, P.0, P.4) S.1 ; bufB = rw (pe, P.3, P.5) S.2
+    ; cfg = let m : (o w : ℕ) → svm.Contract.missesAll es M o w ≡ true → fld w post M o ≡ fld w db M o = λ o w h. rw pe (svm.Contract.fld-apply-miss es db M o w h) in
+        ( m 6 2 (unfold resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md))
+        , m 128 8 (unfold resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md))
+        , m 136 8 (unfold resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md))
+        , m 296 8 (unfold resolveEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dm, md)) ) }
 
 -- AS A CPI CALLEE, THEIR RESULTS STAND AS IS (they write only accounts they were passed)
 pub wind-n1 : (ix : Ix) (db post : Db) → windDown ix db ≡ ok post → 1 ≤ nAccs ix

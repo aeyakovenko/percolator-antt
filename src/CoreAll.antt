@@ -11,9 +11,10 @@ unfoldable pub ownRun : Ix → Db → Res Db → Res Db
 ownRun ix db rest = cond (eqb (rd 1 ix.ixd 0) 4) (perc.CoreOracle.updateOracle ix db)
   (cond (eqb (rd 1 ix.ixd 0) 10) (perc.CoreRefresh.refreshLeg ix db) (cond (eqb (rd 1 ix.ixd 0) 17) (perc.CoreClaim.claimResolved ix db)
   (cond (eqb (rd 1 ix.ixd 0) 16) (perc.CoreLife.resolveMkt ix db) (cond (eqb (rd 1 ix.ixd 0) 14) (perc.CoreLife.windDown ix db)
-  (cond (eqb (rd 1 ix.ixd 0) 12) (perc.CoreLiq.liquidate svm.Spl.tokenProgram ix db) (cond (eqb (rd 1 ix.ixd 0) 11) (perc.CoreTrade.trade ix db) rest))))))
+  (cond (eqb (rd 1 ix.ixd 0) 12) (perc.CoreLiq.liquidate svm.Spl.tokenProgram ix db) (cond (eqb (rd 1 ix.ixd 0) 11) (perc.CoreTrade.trade ix db) (cond (eqb (rd 1 ix.ixd 0) 13) (perc.CoreClear.clearDeadLeg ix db) rest)))))))
 
--- a portfolio op (`OPost`), a resolve (`MPost`), a wind-down or an oracle update (`SPost`) or a liquidation (`LPost`)
+-- a portfolio op (`OPost`), a resolve (`MPost`), a wind-down or an oracle update (`SPost`), a liquidation (`LPost`), a
+-- trade (`TPost`) or a dead-leg clear (`CPost13`)
 abbrev pub Own : Ix → Db → Db → Type 0
 Own ix db post = perc.CoreOwn.OPost ix db post ⊎ (perc.CoreLife.MPost ix db post ⊎ (perc.CoreLife.SPost ix db post
-  ⊎ (perc.CoreLiqPost.LPost ix db post ⊎ perc.CoreTradePost.TPost ix db post)))
+  ⊎ (perc.CoreLiqPost.LPost ix db post ⊎ (perc.CoreTradePost.TPost ix db post ⊎ perc.CoreClearPost.CPost13 ix db post))))

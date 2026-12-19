@@ -160,7 +160,7 @@ after (err c) k = []
 abbrev pub ixR : Ix
 ixR = record { prog = 102; accs = [ 10, 11, 12 ]; signers = []; writable = [ 10, 11, 12 ]; ixd = [ 10 ]; slot = 500; slot_ok = omega }
 
-pub unfolding K = (after, perc.CoreRefresh.refreshLeg, perc.CoreRefresh.refreshV, perc.CoreRefresh.settleV, perc.CoreRefresh.realizeV, perc.CoreRefresh.syncV, perc.CoreRefresh.refreshEffects, perc.CoreRefresh.dmpChecks,
+pub unfolding K = (after, perc.CoreRefresh.refreshLeg, perc.CoreRefresh.refreshV, perc.CoreRefresh.refreshVG, perc.CoreRefresh.settleV, perc.CoreRefresh.settleVG, perc.CoreRefresh.realizeV, perc.CoreRefresh.syncV, perc.CoreRefresh.syncN, perc.CoreRefresh.refreshEffects, perc.CoreRefresh.dmpChecks,
   perc.CoreRefresh.findLeg, perc.CoreRefresh.legHit, perc.CoreRefresh.mdSat, perc.CoreRefresh.mdcSat, perc.CoreRefresh.mdc, perc.CoreRefresh.mdcOk,
   perc.CoreRefresh.mdOk, perc.CoreRefresh.effQ, perc.CoreRefresh.effQOk, perc.CoreRefresh.adlDust, perc.CoreRefresh.mreq, perc.CoreRefresh.mreqOk,
   perc.CoreRefresh.marg, perc.CoreRefresh.margOk, perc.CoreRefresh.zeroLeg, svm.Account.key, svm.Account.isWritable, svm.Account.isDup, svm.Account.mem,
@@ -180,6 +180,14 @@ cases = {
   # flat leg (side 0, nothing open, lock 0): refresh frees the slot
   "Free": (mk_dex(1_000_000, 500_000, 200_000), mk_mkt(0, 5000, 50_000_000, 400, 1000, 500, 200_000, 500_000, 0, 0, 0, 1_000_000_000, 100, 0),
            mk_pfl(0, 900_000, 0, 0, 0, 1_000_000_000, 0, 0, 0, 0)),
+  # the settle-gain caps (satAddGain into posPnl and totalPosPnl): a raw gain of 60000 against 1000 of room on
+  # BOTH (pos = totalPosPnl = u64::MAX - 1000): the gain is 1000 and both land on u64::MAX; then each cap alone
+  "CapBoth": (mk_dex(1_000_000, 500_000, 200_000), mk_mkt(0, 5000, 50_000_000, 400, 1000, 500, 200_000, 500_000, M64 - 1000, 3_000_000, 3_000_000, 1_200_000_000, 100, 0),
+           mk_pfl(10_000, 900_000, 10_000, 20_000, 3_000_000, 1_000_000_000, M64 - 1000, 10_000, 20_000, 10_000)),
+  "CapPos": (mk_dex(1_000_000, 500_000, 200_000), mk_mkt(0, 5000, 50_000_000, 400, 1000, 500, 200_000, 500_000, M64 - 1000, 3_000_000, 3_000_000, 1_200_000_000, 100, 0),
+           mk_pfl(10_000, 900_000, 10_000, 20_000, 3_000_000, 1_000_000_000, M64 - 500, 10_000, 20_000, 10_000)),
+  "CapTp": (mk_dex(1_000_000, 500_000, 200_000), mk_mkt(0, 5000, 50_000_000, 400, 1000, 500, 200_000, 500_000, M64 - 1000, 3_000_000, 3_000_000, 1_200_000_000, 100, 0),
+           mk_pfl(10_000, 900_000, 10_000, 20_000, 3_000_000, 1_000_000_000, 0, 10_000, 20_000, 10_000)),
 }
 cases["Free"][2][LB + 1] = 0
 for name, (d0, m0, f0) in cases.items():

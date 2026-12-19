@@ -2,7 +2,7 @@
 -- and its identity (owner program, size, magic, insurance auth) never changes, except by a Core op 9 on it
 -- that the insurance auth signed (directly, or through the program whose PDA the auth is), or a resolve of /
 -- claim on it. Unlike `market-cash-trace` (insurance and buffer together), a buffer withdrawal (op 25) and a
--- bankruptcy liquidation (op 12 mode 0, which charges only the buffer) are NOT escapes here. TRACE.
+-- bankruptcy liquidation (op 12 mode 0) or a dead-leg clear (op 13), which charge only the buffer, are NOT escapes here. TRACE.
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
 from native.Bool use leb, ltb, eqb, eqb-eq-true_iff, eqb-eq-false_iff
 from native.List use length
@@ -17,7 +17,7 @@ from svm.Trace use Kept
 from perc.Core use M_insurance, M_insuranceAuth, M_buffer, M_bufferAuth, MKT_SIZE
 from perc.Solvency use bsplit
 from perc.Capital use core-lam
-from perc.MarketCash use MktR, mkt-pre, not-mkt-pfl, not-mkt-dex, InsPda
+from perc.MarketCash use MktR, mkt-pre, not-mkt-pfl, not-mkt-dex
 
 -- the relation: same owner program, size, magic and insurance auth; insurance + fronted and lamports never lower
 abbrev pub MktI : Account → Account → Type 0
@@ -33,9 +33,6 @@ mki-pre = record
 
 pub kept-mki : (a b : Account) → Kept a b → MktI a b
 kept-mki a b k = (k.1, ap length k.0, rw k.0 refl, rw k.0 refl, rw k.0 omega, k.2)
-
-pub mkr-mki : (a b : Account) → MktR a b → MktI a b
-mkr-mki a b m = (m.0, m.1, m.2, m.3, m.5, m.7)
 
 -- how a Core op may lower a market's insurance: op 9 on it signed by its insurance auth; a resolve or a claim
 abbrev pub MktIEsc : Ix → Db → ℕ → Type 0
@@ -158,7 +155,8 @@ own-mki core ix db post r (inr (inr (inl w))) pc nt n22 ow l = bsplit (eqb r (ke
     inl (rw rk (w.own M, w.len M, f 4 0 (unfold perc.CoreLife.hdrFree in refl), f 32 M_insuranceAuth (unfold perc.CoreLife.hdrFree in refl),
       omega (f 8 M_insurance (unfold perc.CoreLife.hdrFree in refl), f 8 360 (unfold perc.CoreLife.hdrFree in refl)), omega (w.lam M))))
   (λ e0. inl (rw (w.frame r e0) (mki-pre.rf (db r))))
-own-mki core ix db post r (inr (inr (inr (inr T)))) pc nt n22 ow l = inl (chain-mki ix.prog (key ix 0) r T.ch l)
+own-mki core ix db post r (inr (inr (inr (inr (inl T))))) pc nt n22 ow l = inl (chain-mki ix.prog (key ix 0) r T.ch l)
+own-mki core ix db post r (inr (inr (inr (inr (inr C))))) pc nt n22 ow l = inl (chain-mki ix.prog (key ix 0) r C.ch l)
 own-mki core ix db post r (inr (inr (inr (inl L)))) pc nt n22 ow l =
   let c = chain-mki ix.prog (key ix 0) r L.ch l in
   inl (mki-pre.tr (db r) (L.mid r) (post r) c (tk L.tr (c.0 ∙ ow)))
@@ -292,20 +290,3 @@ pub market-ins-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm
   → MktI (g.db r) (d.db r) ⊎ svm.Trace.reachHas rc (MkiFirst I P (g.db r) r)
 market-ins-trace I P g d rc r o l lp = svm.Trace.watch-reach (perc.Global.world I P) r MktI (MkiFirst I P (g.db r) r) mki-pre g d (mki-watch I P r (g.db r) o l) lp rc
 
--- COROLLARY: when the insurance auth recorded at `g` is an InsuranceModule PDA (an LP pool's market), the
--- instruction that lowers its insurance is an InsuranceModule instruction, or a resolve of / claim on it
-pub mki-ins-only : (I : perc.Global.Ids) (P : perc.Global.Params) (a0 : Account) (r : ℕ) (ix : Ix) (d p : Db)
-  → InsPda I P (rd 32 a0.bytes M_insuranceAuth) → MkiFirst I P a0 r ix d p → (ix.prog ≡ I.ins) ⊎ ((cix : Ix) × ResIOn I r cix)
-mki-ins-only I P a0 r ix d p pi m = top m.0
-  where
-    top : MkiX I P a0 r ix → (ix.prog ≡ I.ins) ⊎ ((cix : Ix) × ResIOn I r cix)
-    top (inr c) = inr c
-    top (inl x) = inl (go x.4)
-      where
-        go : (mem (rd 32 a0.bytes M_insuranceAuth) ix.signers ≡ true) ⊎ ((P.isPda (rd 32 a0.bytes M_insuranceAuth) ≡ true) × (P.pdaOf (rd 32 a0.bytes M_insuranceAuth) ≡ ix.prog)) → ix.prog ≡ I.ins
-        go (inr z) = sym z.1 ∙ pi.1
-        go (inl z) =
-          let rp : svm.Trace.regPda (perc.Global.world I P) (rd 32 a0.bytes M_insuranceAuth) ≡ true
-            = unfold svm.Trace.regPda perc.Global.world mem in rw (pi.0, pi.1) (grind_qf (eqb-refl I.ins)) in
-          let w = svm.Trace.signersOk-pda (perc.Global.world I P) ix.signers _ m.2 rp in
-          absurd (let u : true ≡ false = rw z at w in cc)

@@ -1,8 +1,8 @@
 # the 113 percolator-lean rows lost in ca1d7ab (stories S06/S07/S08) and their AnTT verdicts (SHOWDOWN.md). 'plumbing' = the Lean statement is over handler internals (Ptr / stack / SvmState frame), applied to ALL rows by tools/showcase_rows.tsv's rule; never counted as covered (a model analog is named where one exists). scope: TRACE (any world trace) or STEP (one op / pure lemma)
 story	verdict	scope	row	by
 S06	covered	STEP	TypedBufferShortfallAccounting.CounterLiquidation.compiled_liquidation_charge_effect	LPost.head/tail/m1sf, liq-charge
-S06	not covered		TypedBufferShortfallAccounting.compiled_clearDeadLeg_charge_effect	op 13 not ported
-S06	not covered		TypedBufferShortfallAccounting.clearDeadLeg_charge_effect	op 13 not ported
+S06	covered	STEP	TypedBufferShortfallAccounting.compiled_clearDeadLeg_charge_effect	CPost13.head/tail, clear-charge
+S06	covered	STEP	TypedBufferShortfallAccounting.clearDeadLeg_charge_effect	clear-charge, core-sum, nv-clear-hist
 S06	covered	STEP	TypedBufferShortfallAccounting.transaction_settlement_origin	LPost.head (sf at the transaction pre-state), liq-charge
 S06	covered	TRACE	TypedBufferShortfallAccounting.CompiledBufferStep.extract	counter-trace
 S06	covered	TRACE	TypedBufferShortfallAccounting.CompiledBufferStep.event_spec	counter-trace

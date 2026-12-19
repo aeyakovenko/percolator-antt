@@ -114,17 +114,20 @@ close-op2 i ri a A B db post kA0 kB0 ab h =
   let m02 = mv-same P i db d2 M A B kA0.lF kB0.lF kA0.oF kB0.oF kA0.oM kA0.lM s02 in
   let o2 = ol-same P i db d2 s02 in
   -- 3. the market's reduce
-  let redL = perc.CoreTrade.redOf (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (legB kA + 48)) a.qty in
-  let redS = perc.CoreTrade.redOf (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (legB kB + 48)) a.qty in
+  let redL0 = perc.CoreTrade.redOf (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (legB kA + 48)) a.qty in
+  let redS0 = perc.CoreTrade.redOf (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (legB kB + 48)) a.qty in
+  let redL = perc.CoreTrade.redClr (fld 8 d2 A (legB kA + 48)) redL0 (fld 8 d2 B (legB kB + 48) - redS0) (fld 8 d2 M 208 - a.qty) (fld 8 d2 M 224 - redL0) in
+  let redS = perc.CoreTrade.redClr (fld 8 d2 B (legB kB + 48)) redS0 (fld 8 d2 A (legB kA + 48) - redL0) (fld 8 d2 M 216 - a.qty) (fld 8 d2 M 232 - redS0) in
   let RA = perc.CoreTrade.redOk (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (legB kA + 48)) a.qty in
   let RB = perc.CoreTrade.redOk (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (legB kB + 48)) a.qty in
+  let RX = perc.CoreTrade.capCs d2 M A B kA kB a.qty redL0 redS0 in
   let RC = perc.CoreTrade.reduceCs d2 M A B kA kB a.qty redL redS in
   let e3 = perc.CoreTrade.reduceMkt d2 M a.qty redL redS in
-  let b3 = bind-ok (svm.Contract.step (std.List.◌++◌ RA (std.List.◌++◌ RB RC)) e3 d2) _ post b2.2 in
+  let b3 = bind-ok (svm.Contract.step (std.List.◌++◌ RA (std.List.◌++◌ RB (std.List.◌++◌ RX RC))) e3 d2) _ post b2.2 in
   let q3 = step-ok _ _ d2 b3.0 b3.1 in
   let d3 = b3.0 in
-  let c3a = rw (svm.Contract.allOk-append RA (std.List.◌++◌ RB RC)) at q3.0 in
-  let c3b = rw (svm.Contract.allOk-append RB RC) at c3a in
+  let c3a = rw (svm.Contract.allOk-append RA (std.List.◌++◌ RB (std.List.◌++◌ RX RC))) at q3.0 in
+  let c3b = rw (svm.Contract.allOk-append RB (std.List.◌++◌ RX RC), svm.Contract.allOk-append RX RC) at c3a in
   let c3 : allOk RC ≡ true = grind_qf c3b in
   let rc : (leb redL (fld 8 d2 M 224) ≡ true) × (leb redS (fld 8 d2 M 232) ≡ true)
       × (leb redL (fld 8 d2 A (legB kA + 48)) ≡ true) × (leb redS (fld 8 d2 B (legB kB + 48)) ≡ true)

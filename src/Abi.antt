@@ -28,7 +28,7 @@ unfoldable pub codeOf : Res Db → ℕ
 codeOf (ok d) = 0
 codeOf (err e) = e
 
-unfolding K = (bytesOf, lamOf, codeOf, perc.Ins.Module.mktLoads, svm.Account.loads,
+unfolding K = (bytesOf, lamOf, codeOf, perc.Ins.Module.satAdd, perc.Ins.Module.tNav, perc.Ins.Module.mktLoads, svm.Account.loads,
   svm.Account.key, svm.Account.isSigner, svm.Account.isWritable, svm.Account.isDup, svm.Account.mem, svm.Account.fld,
   svm.Account.put, svm.Account.setData, svm.Account.upd, svm.Bytes.rd, svm.Bytes.wr, svm.Bytes.byte, svm.Account.guard,
   svm.Account.allOk, svm.Contract.step, svm.Contract.apply, svm.Contract.apply1, svm.Contract.closeEffs,
@@ -74,7 +74,7 @@ dbCancel k =
   empty))))
 
 fx-ins-cancel : bytesOf (cancel ixCancel dbCancel) 1 ≡ [ 73, 78, 83, 82, 3, 0, 0, 0, 184, 11, 0, 0, 0, 0, 0, 0, 189, 27, 229, 144, 40, 184, 236, 130, 77, 252, 12, 248, 189, 8, 78, 17, 236, 32, 227, 161, 1, 152, 128, 221, 58, 145, 251, 131, 41, 119, 97, 102, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 123, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 184, 11, 0, 0, 0, 0, 0, 0 ]
-unfolding K
+unfolding K perc.Prog.Ins.cancelP perc.Ins.Module.SPEC
 fx-ins-cancel = refl
 
 abbrev pub ixRequest : Ix
@@ -98,12 +98,12 @@ dbRequestBusy k =
   empty))))
 
 fx-ins-request : bytesOf (requestWithdraw ixRequest dbRequest) 1 ≡ [ 73, 78, 83, 82, 3, 0, 0, 0, 184, 11, 0, 0, 0, 0, 0, 0, 189, 27, 229, 144, 40, 184, 236, 130, 77, 252, 12, 248, 189, 8, 78, 17, 236, 32, 227, 161, 1, 152, 128, 221, 58, 145, 251, 131, 41, 119, 97, 102, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 88, 2, 0, 0, 0, 0, 0, 0, 133, 0, 0, 0, 0, 0, 0, 0, 50, 0, 0, 0, 0, 0, 0, 0, 123, 0, 0, 0, 0, 0, 0, 0, 96, 9, 0, 0, 0, 0, 0, 0, 184, 11, 0, 0, 0, 0, 0, 0 ]
-unfolding K
+unfolding K svm.sBPF.Prog.runP svm.sBPF.Prog.exec perc.Prog.Ins.requestP svm.sBPF.Examples.seqs svm.sBPF.Prog.ev svm.sBPF.Prog.binop svm.sBPF.Prog.b2n svm.sBPF.Prog.accChk svm.sBPF.Prog.fits svm.sBPF.Prog.kref svm.sBPF.Prog.setL svm.sBPF.Prog.wdata svm.sBPF.Prog.withDb svm.sBPF.Prog.canChange svm.sBPF.Prog.iterL svm.sBPF.MulDivF.mulDivF svm.sBPF.Isa.wadd svm.sBPF.Isa.wsub svm.sBPF.Isa.wmul
 fx-ins-request = refl
 
 -- a second request while one is pending: IErr.withdrawAlreadyPending = 514
 fx-ins-request-busy : codeOf (requestWithdraw ixRequest dbRequestBusy) ≡ 514
-unfolding K
+unfolding K svm.sBPF.Prog.runP svm.sBPF.Prog.exec perc.Prog.Ins.requestP svm.sBPF.Examples.seqs svm.sBPF.Prog.ev svm.sBPF.Prog.binop svm.sBPF.Prog.b2n svm.sBPF.Prog.accChk svm.sBPF.Prog.fits svm.sBPF.Prog.kref svm.sBPF.Prog.setL svm.sBPF.Prog.wdata svm.sBPF.Prog.withDb svm.sBPF.Prog.canChange svm.sBPF.Prog.iterL svm.sBPF.MulDivF.mulDivF svm.sBPF.Isa.wadd svm.sBPF.Isa.wsub svm.sBPF.Isa.wmul
 fx-ins-request-busy = refl
 
 abbrev pub ixWithdraw : Ix

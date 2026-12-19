@@ -1,0 +1,151 @@
+-- A POOL'S IMMUTABLES, TRACE: from any state, along ANY trace, an InsuranceModule pool keeps its owner, size and
+-- every byte but totalShares (+16, 8 bytes): its magic, percolator program, Dex, market, quote mint, cooldown and
+-- withdrawal delay (the world has no InitPool: nothing re-initializes a pool). No escapes.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, leb, ltb, eqb-eq-true_iff, eqb-eq-false_iff
+from std.Bool use Bool, true, false, cond, ◌||◌, ◌&&◌, not
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Account, Db, Ix, key, fld, mem, allOk, ok, eqb-refl
+from svm.Bytes use rd
+from perc.CoreRefresh use bsp
+
+abbrev pub PK : Account → Account → Type 0
+PK a b = (b.owner ≡ a.owner) × (native.List.length b.bytes ≡ native.List.length a.bytes)
+  × ((o w : ℕ) → (o + w ≤ 16) ⊎ (24 ≤ o) → rd w b.bytes o ≡ rd w a.bytes o) × (a.lamports ≤ b.lamports)
+
+pub pk-pre : svm.Trace.Pre PK
+pk-pre = record
+  { rf = λ a. (refl, refl, λ o w c. refl, omega)
+  ; tr = λ a b c x y. (y.0 ∙ x.0, y.1 ∙ x.1, λ o w h. y.2 o w h ∙ x.2 o w h, omega (x.3, y.3))
+  ; lam = λ a b x. x.3 }
+
+pub kept-pk : (a b : Account) → svm.Trace.Kept a b → PK a b
+kept-pk a b k = (k.1, ap native.List.length k.0, λ o w c. rw k.0 refl, k.2)
+
+-- effects that write the pool only at totalShares, and never its lamports, move it along PK
+pub eff-pk : (es : List svm.Contract.Eff) (d : Db) (p : ℕ) → ((o w : ℕ) → (o + w ≤ 16) ⊎ (24 ≤ o) → svm.Contract.missesAll es p o w ≡ true)
+  → (d p).lamports ≤ (svm.Contract.apply es d p).lamports → PK (d p) (svm.Contract.apply es d p)
+eff-pk es d p m l = (svm.Contract.apply-owner es d p, svm.Contract.apply-length es d p, λ o w c. unfold fld in svm.Contract.fld-apply-miss es d p o w (m o w c), l)
+
+abbrev pub OffOk : ℕ → ℕ → Type 0
+OffOk o w = (o + w ≤ 16) ⊎ (24 ≤ o)
+
+pub off-miss : (o w : ℕ) → OffOk o w → (leb (o + w) 16 || leb 24 o) ≡ true
+off-miss o w (inl h) = let x : leb (o + w) 16 ≡ true = (native.Bool.leb-eq-true_iff _ _).1 h in rw x refl
+off-miss o w (inr h) = let x : leb 24 o ≡ true = (native.Bool.leb-eq-true_iff _ _).1 h in rw x (std.Bool.or-true _)
+
+-- the deposit's and the withdrawal's local writes touch a pool (not the receipt) only at totalShares
+pub dep-pk : (k : ℕ) (ix : Ix) (d : Db) (p : ℕ) → eqb p (key ix 1) ≡ false → PK (d p) (svm.Contract.apply (perc.Ins.Module.depositEffects k ix d) d p)
+dep-pk k ix d p n = eff-pk _ d p (λ o w c. let m = off-miss o w c in unfold perc.Ins.Module.depositEffects svm.Contract.missesAll svm.Contract.misses in
+    bsp (eqb (fld 4 d (key ix 1) perc.Ins.Layout.R_magic) 0) (λ z. rw z (grind_qf (n, m))) (λ z. rw z (grind_qf (n, m))))
+  (omega (svm.Serial.apply-lamports _ d p (perc.Receipts.nolam-deposit k ix d)))
+
+pub wd-pk : (ix : Ix) (d : Db) (p : ℕ) → eqb p (key ix 1) ≡ false → PK (d p) (svm.Contract.apply (perc.Ins.Module.withdrawEffects ix d) d p)
+wd-pk ix d p n = eff-pk _ d p (λ o w c. let m = off-miss o w c in unfold perc.Ins.Module.withdrawEffects perc.Ins.Module.wLocal perc.Ins.Module.wQueue svm.Contract.missesAll svm.Contract.misses in
+    bsp (eqb (fld 8 d (key ix 0) perc.Ins.Layout.P_withdrawDelaySlots) 0) (λ z. rw z (grind_qf (n, m)))
+      (λ z. rw z (bsp (eqb (svm.Queue.consume (perc.Ins.Module.qOf d (key ix 1)) (svm.Bytes.rd 8 ix.ixd 1)).pending 0) (λ y. rw y (grind_qf (n, m))) (λ y. rw y (grind_qf (n, m))))))
+  (omega (svm.Serial.apply-lamports _ d p (perc.Receipts.nolam-withdraw ix d)))
+
+pub ne-len : (d : Db) (p k : ℕ) → perc.Ins.Layout.POOL_SIZE ≤ native.List.length (d p).bytes → native.List.length (d k).bytes ≡ perc.Ins.Layout.REC_SIZE → eqb p k ≡ false
+ne-len d p k lp lk = (eqb-eq-false_iff _ _).1 (λ e. let x : native.List.length (d p).bytes ≡ perc.Ins.Layout.REC_SIZE = rw e lk in omega (x, lp))
+
+pub frame-pk : (es : List svm.Contract.Eff) (d : Db) (p : ℕ) → mem p (svm.Contract.foot es) ≡ false → PK (d p) (svm.Contract.apply es d p)
+frame-pk es d p n = rw (svm.Contract.apply-frame es d p n) (pk-pre.rf (d p))
+
+-- ==== EVERY MODULE INSTRUCTION MOVES A POOL ALONG PK (its Core CPIs keep the module's accounts)
+pub ins-pk : (I : perc.Global.Ids) (P : perc.Global.Params) (ix : Ix) (db post : Db) (p : ℕ) → ix.prog ≡ I.ins
+  → perc.Ins.Module.dispatch perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db ≡ ok post
+  → (db p).owner ≡ I.ins → perc.Ins.Layout.POOL_SIZE ≤ native.List.length (db p).bytes → PK (db p) (post p)
+unfolding perc.Ins.Module.dispatch perc.Ins.Module.withdraw perc.Ins.Module.deposit perc.Ins.Module.closeReceipt perc.Ins.Module.requestWithdraw perc.Ins.Module.cancel
+ins-pk I P ix db post p pi h op lp =
+  go (leb 1 (svm.Account.ixLen ix)) (eqb (svm.Bytes.rd 1 ix.ixd 0) 0) (eqb (svm.Bytes.rd 1 ix.ixd 0) 1) (eqb (svm.Bytes.rd 1 ix.ixd 0) 2)
+    (eqb (svm.Bytes.rd 1 ix.ixd 0) 3) (eqb (svm.Bytes.rd 1 ix.ixd 0) 4) (eqb (svm.Bytes.rd 1 ix.ixd 0) 5) h
+  where
+    cal : (cix : Ix) (d d' : Db) → svm.Cpi.invoke (perc.Global.coreCallee I P I.ins ix.signers) ix.prog cix d ≡ ok d' → (d p).owner ≡ I.ins → PK (d p) (d' p)
+    cal cix d d' hc o = kept-pk (d p) (d' p) ((perc.ShareSum.callee-ck I P I.ins ix.signers cix d d' (rw pi at hc)).0 p o)
+    go : (l0 o0 o1 o2 o3 o4 o5 : Bool) → cond l0 (cond o0 (perc.Global.noInit ix db) (cond o1 (perc.Ins.Module.deposit (perc.Global.coreCallee I P I.ins ix.signers) ix db)
+        (cond o2 (perc.Ins.Module.withdraw (perc.Global.coreCallee I P I.ins ix.signers) ix db) (cond o3 (perc.Ins.Module.closeReceipt ix db)
+        (cond o4 (perc.Ins.Module.requestWithdraw ix db) (cond o5 (perc.Ins.Module.cancel ix db) (svm.Account.err perc.Errors.invalidInstruction)))))))
+        (svm.Account.err perc.Errors.invalidInstructionData) ≡ ok post → PK (db p) (post p)
+    go false o0 o1 o2 o3 o4 o5 hg = absurd cc
+    go true true o1 o2 o3 o4 o5 hg = absurd cc
+    go true false true o2 o3 o4 o5 hg =
+      let k = perc.Ins.Module.kindOf ix db in
+      let b = svm.Account.bind-ok _ _ post hg in
+      let q = svm.Contract.step-ok _ _ db b.0 b.1 in
+      let l1 : native.List.length (db (key ix 1)).bytes ≡ perc.Ins.Layout.REC_SIZE
+        = (eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.depositChecks perc.Ins.Module.poolChecks perc.Ins.Module.nonDup perc.Ins.Module.len allOk in grind_qf q.0) in
+      let s1 : PK (db p) (b.0 p) = rw (← q.1) (dep-pk k ix db p (ne-len db p (key ix 1) lp l1)) in
+      pk-pre.tr (db p) (b.0 p) (post p) s1 (cal _ b.0 post b.2 (s1.0 ∙ op))
+    go true false false true o3 o4 o5 hg =
+      let k = perc.Ins.Module.kindOf ix db in
+      let b = svm.Account.bind-ok _ _ post hg in
+      let q = svm.Contract.step-ok _ _ db b.0 b.1 in
+      let l1 : native.List.length (db (key ix 1)).bytes ≡ perc.Ins.Layout.REC_SIZE
+        = (eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.withdrawChecks perc.Ins.Module.poolChecks perc.Ins.Module.receiptChecks perc.Ins.Module.nonDup perc.Ins.Module.len allOk in grind_qf q.0) in
+      let s1 : PK (db p) (b.0 p) = rw (← q.1) (wd-pk ix db p (ne-len db p (key ix 1) lp l1)) in
+      pk-pre.tr (db p) (b.0 p) (post p) s1 (wt (ltb 0 (perc.Ins.Module.payout k ix db)) b.0 (s1.0 ∙ op) b.2)
+      where
+        wt : (t : Bool) (d1 : Db) → (d1 p).owner ≡ I.ins → cond t (svm.Account.bind (svm.Contract.step (perc.Ins.Module.payChecks ix) [] d1)
+            (λ d2. svm.Cpi.invoke (perc.Global.coreCallee I P I.ins ix.signers) ix.prog (perc.Ins.Module.withdrawCpi (perc.Ins.Module.kindOf ix db) ix (perc.Ins.Module.payout (perc.Ins.Module.kindOf ix db) ix db)) d2)) (ok d1) ≡ ok post
+          → PK (d1 p) (post p)
+        wt true d1 od h2 = let b2 = svm.Account.bind-ok _ _ post h2 in let e = perc.Global.step-nil _ d1 b2.0 b2.1 in
+          std.Path.subst (λ x. PK (x p) (post p)) e (cal _ b2.0 post b2.2 (std.Path.subst (λ x. (x p).owner ≡ I.ins) (sym e) od))
+        wt false d1 od h2 = let e : d1 ≡ post = perc.CoreLiqPost.ok-inj d1 post h2 in rw (← e) (pk-pre.rf (d1 p))
+    go true false false false true o4 o5 hg =
+      let q = svm.Contract.step-ok _ _ db post hg in
+      let X : (eqb (perc.Ins.Module.len db (key ix 0)) perc.Ins.Layout.REC_SIZE ≡ true) × (svm.Account.isDup ix 1 ≡ false) × (leb 2 (svm.Account.nAccs ix) ≡ true)
+        = unfold perc.Ins.Module.closeChecks perc.Ins.Module.nonDup allOk in grind_qf q.0 in
+      let n0 : eqb p (key ix 0) ≡ false = ne-len db p (key ix 0) lp ((eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.len in X.0)) in
+      let ne01 : key ix 0 ≡ key ix 1 → ⊥ = λ e. svm.Account.nonDup-ne ix 1 0 X.1 omega (omega ((native.Bool.leb-eq-true_iff _ _).0 X.2)) (sym e) in
+      let es = svm.Contract.closeEffs db (key ix 0) (key ix 1) perc.Ins.Layout.MAGIC_CLOSED in
+      rw (← q.1) (eff-pk es db p (λ o w c. unfold svm.Contract.closeEffs svm.Contract.missesAll svm.Contract.misses in grind_qf n0)
+        (bsp (eqb p (key ix 1)) (λ z. let pk = (eqb-eq-true_iff _ _).0 z in rw pk (omega ((svm.Contract.close-lamports db (key ix 0) (key ix 1) perc.Ins.Layout.MAGIC_CLOSED ne01).0)))
+          (λ z. rw (svm.Contract.apply-frame es db p (unfold svm.Contract.closeEffs svm.Contract.foot svm.Contract.effKey mem in grind_qf (n0, z))) omega)))
+    go true false false false false true o5 hg =
+      let q = svm.Contract.step-ok (perc.Ins.Module.requestChecks (perc.Ins.Module.kindOf ix db) ix db) (perc.Ins.Module.requestEffects (perc.Ins.Module.kindOf ix db) ix db) db post (unfold perc.Ins.Module.requestStep in (sym (perc.Prog.InsBridge.req-spec ix db) ∙ hg)) in
+      let l1 : native.List.length (db (key ix 1)).bytes ≡ perc.Ins.Layout.REC_SIZE
+        = (eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.requestChecks perc.Ins.Module.poolChecks perc.Ins.Module.receiptChecks perc.Ins.Module.nonDup perc.Ins.Module.len allOk in grind_qf q.0) in
+      rw (← q.1) (frame-pk _ db p (unfold perc.Ins.Module.requestEffects svm.Contract.foot svm.Contract.effKey mem in grind_qf (ne-len db p (key ix 1) lp l1)))
+    go true false false false false false true hg =
+      let q = svm.Contract.step-ok _ _ db post hg in
+      let l0 : native.List.length (db (key ix 0)).bytes ≡ perc.Ins.Layout.REC_SIZE
+        = (eqb-eq-true_iff _ _).0 (unfold perc.Ins.Module.len in (perc.Ins.Module.cancel-promise ix db q.0).3) in
+      rw (← q.1, perc.Ins.Module.cancel-effs ix db) (frame-pk _ db p (unfold svm.Contract.foot svm.Contract.effKey mem in grind_qf (ne-len db p (key ix 0) lp l0)))
+    go true false false false false false false hg = absurd cc
+
+pub pool-watch : (I : perc.Global.Ids) (P : perc.Global.Params) (p : ℕ) (a0 : Account) → a0.owner ≡ I.ins
+  → perc.Ins.Layout.POOL_SIZE ≤ native.List.length a0.bytes → svm.Trace.WatchR (perc.Global.world I P) p a0 PK perc.MarketOi.NoEsc
+unfolding perc.Global.world
+pool-watch I P p a0 o0 l0 = record
+  { ours = λ ix db post m so h k0. inl (go ix db post m (eqb ix.prog I.core) (eqb ix.prog I.ins) refl refl h k0)
+  ; foreign = λ ix db post m so f sp k0. inl (kept-pk (db p) (post p) (f.others p (rw (k0.0 ∙ o0) (unfold mem in grind_qf (eqb-refl I.ins))))) }
+  where
+    go : (ix : Ix) (db post : Db) → mem ix.prog (perc.Global.world I P).regIds ≡ true → (t u : Bool) → eqb ix.prog I.core ≡ t → eqb ix.prog I.ins ≡ u
+      → cond t (perc.Global.coreRun (perc.Global.freshOf P) (perc.Global.matcherOf I P) ix db) (cond u (perc.Ins.Module.dispatch perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db)
+          (perc.Global.vaultRun P.env (perc.Global.coreCallee I P I.vault ix.signers) ix db)) ≡ ok post
+      → PK a0 (db p) → PK (db p) (post p)
+    go ix db post m true u e e2 h k0 =
+      kept-pk (db p) (post p) ((perc.ShareSum.core-ck I P ix db post h ((eqb-eq-true_iff _ _).0 e)).0 p (k0.0 ∙ o0))
+    go ix db post m false true e e2 h k0 = ins-pk I P ix db post p ((eqb-eq-true_iff _ _).0 e2) h (k0.0 ∙ o0) (rw k0.1 l0)
+    go ix db post m false false e e2 h k0 =
+      let ev : ix.prog ≡ I.vault = (eqb-eq-true_iff _ _).0 (unfold mem in grind_qf (m, e, e2)) in
+      let a1 = db p in
+      perc.Global.vault-keepsI (λ d. PK a1 (d p)) P.env (perc.Global.coreCallee I P I.vault ix.signers) ix db post
+        (λ cs es d d' hs w kd. pk-pre.tr a1 (d p) (d' p) kd (kept-pk (d p) (d' p) (svm.Trace.step-others ix.prog cs es d d' hs w p
+          (λ x. I.vaultNotIns (sym ev ∙ sym x ∙ kd.0 ∙ k0.0 ∙ o0)))))
+        (λ cix d d' hc kd. pk-pre.tr a1 (d p) (d' p) kd (kept-pk (d p) (d' p)
+          ((perc.ShareSum.callee-ck I P I.vault ix.signers cix d d' (rw ev at hc)).0 p (kd.0 ∙ k0.0 ∙ o0))))
+        h (pk-pre.rf a1)
+
+-- ==== TRACE THEOREM (POOL IMMUTABLES): a funded InsuranceModule pool at `g` keeps, at every later state, its owner,
+-- size and every byte but totalShares
+pub pool-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm.Trace.St) (rc : svm.Trace.Reach (perc.Global.world I P) g d) (p : ℕ)
+  → (g.db p).owner ≡ I.ins → perc.Ins.Layout.POOL_SIZE ≤ native.List.length (g.db p).bytes → 0 < (g.db p).lamports → PK (g.db p) (d.db p)
+pool-trace I P g d rc p o l lp = go (svm.Trace.watch-reach (perc.Global.world I P) p PK perc.MarketOi.NoEsc pk-pre g d (pool-watch I P p (g.db p) o l) lp rc)
+  where
+    go : PK (g.db p) (d.db p) ⊎ svm.Trace.reachHas rc perc.MarketOi.NoEsc → PK (g.db p) (d.db p)
+    go (inl x) = x
+    go (inr x) = absurd (perc.MarketOi.no-esc rc x)

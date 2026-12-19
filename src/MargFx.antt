@@ -1,0 +1,65 @@
+-- NON-VACUITY of `marg-trace`: the op-23 genesis `dbO` (DebtFx: Dex 10, live market 11 with no OI, portfolios 16 and
+-- 18 flat) satisfies the whole world invariant (LegW, AllMkt: market 11's OI / notional and its bps / minMm
+-- configuration, MO: both portfolios' margins), and along the real op-23 open through the world (ofx-reach, which
+-- leaves a long / short pair on market 11) the TRACE theorem gives it at the end state with open legs
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use Bool, true, false, cond
+from std.Path use refl, ◌≡◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, fld
+from perc.CoreRefresh use legB
+from perc.CloseRunFx use upto8
+from perc.Showcase.DebtFx use dbO
+
+-- the genesis's Core portfolios are 16 and 18
+pub mfx-pfl : (k : ℕ) → (dbO k).owner ≡ 102 → native.List.length (dbO k).bytes ≡ 976 → (k ≡ 16) ⊎ (k ≡ 18)
+mfx-pfl k o l = perc.Solvency.bsplit (eqb k 10) (λ e. absurd (let x = rw e at l in cc))
+  (λ e. perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw (e, e1) at l in cc))
+  (λ e1. perc.Solvency.bsplit (eqb k 16) (λ e2. inl ((eqb-eq-true_iff _ _).0 e2))
+  (λ e2. perc.Solvency.bsplit (eqb k 18) (λ e3. inr ((eqb-eq-true_iff _ _).0 e3))
+  (λ e3. perc.Solvency.bsplit (eqb k 30) (λ e4. absurd (let x = rw (e, e1, e2, e3, e4) at o in cc))
+  (λ e4. perc.Solvency.bsplit (eqb k 31) (λ e5. absurd (let x = rw (e, e1, e2, e3, e4, e5) at o in cc))
+  (λ e5. absurd (let x = rw (e, e1, e2, e3, e4, e5) at o in cc)))))))
+
+-- every slot of both portfolios is inactive: margins 0, headers 0
+pub mfx-mok : (k : ℕ) → (k ≡ 16) ⊎ (k ≡ 18) → perc.MargTrace.MargOk dbO k
+unfolding fld svm.Bytes.rd svm.Bytes.byte legB perc.MargSum.msum perc.LockSum.ssumS perc.LockSum.sslot perc.CloseFwd.BND perc.MatchFx.K
+mfx-mok k c = go c
+  where
+    one : (p : ℕ) → (p ≡ 16) ⊎ (p ≡ 18) → perc.MargTrace.MargOk dbO p
+    one p (inl e) = rw e ((( omega, omega )
+      , λ j h. upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dbO 16 (legB i)) 0 ≡ false → fld 1 dbO 16 (legB i + 1) ≡ 0
+          → (fld 8 dbO 16 (legB i + 72) ≡ 0) × (fld 8 dbO 16 (legB i + 80) ≡ 0))
+        (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h )
+      , λ j h. upto8 (λ i. (fld 8 dbO 16 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dbO 16 (legB i + 80) ≤ perc.CloseFwd.BND))
+        (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h )
+    one p (inr e) = rw e ((( omega, omega )
+      , λ j h. upto8 (λ i. (i ≡ 8 → ⊥) → eqb (fld 1 dbO 18 (legB i)) 0 ≡ false → fld 1 dbO 18 (legB i + 1) ≡ 0
+          → (fld 8 dbO 18 (legB i + 72) ≡ 0) × (fld 8 dbO 18 (legB i + 80) ≡ 0))
+        (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) (λ n f z. absurd cc) j h )
+      , λ j h. upto8 (λ i. (fld 8 dbO 18 (legB i + 72) ≤ perc.CloseFwd.BND) × (fld 8 dbO 18 (legB i + 80) ≤ perc.CloseFwd.BND))
+        (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) (omega, omega) j h )
+    go : (k ≡ 16) ⊎ (k ≡ 18) → perc.MargTrace.MargOk dbO k
+    go x = one k x
+
+-- market 11's configuration
+pub mfx-cfg : perc.MarketOi.MarketCfg (dbO 11)
+unfolding svm.Bytes.rd svm.Bytes.byte perc.MatchFx.K
+mfx-cfg = (omega, omega, omega, omega)
+
+pub mfx-mw : perc.MargTrace.MargW 102 dbO
+mfx-mw = ( perc.Showcase.DebtFx.ofx-w
+         , λ M s. let e = mk M s in rw e ((perc.Showcase.DebtFx.ofx-b.0).2, mfx-cfg)
+         , λ k o l. mfx-mok k (mfx-pfl k o l) )
+  where
+    mk : (M : ℕ) → perc.LegSum.SM 102 dbO M → M ≡ 11
+    mk M s = sel (perc.Showcase.DebtFx.ofx-st true M s)
+      where
+        sel : ((true ≡ true) × (M ≡ 11)) ⊎ ((true ≡ false) × ((M ≡ 16) ⊎ (M ≡ 18))) → M ≡ 11
+        sel (inl x) = x.1
+        sel (inr x) = absurd (let y : true ≡ false = x.0 in cc)
+
+-- ==== the TRACE theorem at the end state (a long / short pair open on market 11)
+pub nv-marg-trace : perc.MargTrace.MargW 102 perc.Showcase.DebtFx.stO1.db
+nv-marg-trace = perc.MargTrace.marg-trace perc.NonVacuity.I4 perc.NonVacuity.P5 perc.Showcase.DebtFx.stO perc.Showcase.DebtFx.stO1 mfx-mw perc.Showcase.DebtFx.ofx-reach

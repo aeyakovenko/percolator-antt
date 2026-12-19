@@ -35,12 +35,13 @@ pub mov-control : okB (perc.CoreRefresh.refreshLeg ixR dbOk) ≡ true
 unfolding K perc.Showcase.CounterFx.KC okB
 mov-control = refl
 
--- the market-notional invariant (`OiR`, carried by `market-oi-trace`) holds at the control state and fails at the
--- overflowing one: the invariant is what rules it out
-pub mov-inv : perc.CoreRefresh.OiR dbOk 11
+-- the market-notional clauses of `OiR` (carried by `market-oi-trace`) hold at the control state and fail at the
+-- overflowing one: the invariant is what rules it out. (The fixture's market is one-sided while ACTIVE, so the
+-- balance clause of `OiR` fails at both: like the W1 genesis `dbCx` it is built from, it is not reachable.)
+pub mov-inv : perc.CoreRefresh.OiR4 dbOk 11
 unfolding perc.Showcase.CounterFx.KC svm.Account.fld svm.Bytes.rd svm.Bytes.byte
 mov-inv = (omega, omega, omega, omega)
 
-pub mov-out : perc.CoreRefresh.OiR dbOv 11 → ⊥
+pub mov-out : perc.CoreRefresh.OiR4 dbOv 11 → ⊥
 unfolding perc.Showcase.CounterFx.KC svm.Account.fld svm.Bytes.rd svm.Bytes.byte
 mov-out o = absurd (omega o.2)

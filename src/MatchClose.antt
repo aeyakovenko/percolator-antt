@@ -1,0 +1,89 @@
+-- F1 EXIT (a), THE OP-23 LIFT: a one-leg op 23 whose leg is a close (mode 1) runs Core's header checks, the matcher
+-- CPI, the returned header and leg checks, then `tradeClose` on the leg's TradeArgs. So from the matcher's reply (the
+-- LP's quote: AMM-QUOTE) and the close facts at the post-CPI state, the whole instruction succeeds.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌
+from native.Bool use eqb
+from std.Bool use Bool, true, false, cond
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from std.List use List, []
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, Ix, allOk, ok
+from perc.CoreMatch use legTA, legL, legS, kM, modeL
+
+pub match-close : (core : ℕ) (mc : Ix → Db → svm.Account.Res Db) (ix : Ix) (db d1 : Db) (kA kB : ℕ)
+  → allOk (perc.CoreMatch.matchHead ix db) ≡ true
+  → svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db ≡ ok d1
+  → allOk (perc.CoreMatch.hdrCs ix db d1) ≡ true
+  → kM ix ≡ 1 → modeL ix 0 ≡ 1 → allOk (perc.CoreMatch.legCs ix d1 0) ≡ true
+  → (C : perc.CloseRun.CloseAt core (legTA ix d1 0) d1 (legL ix 0) (legS ix 0) kA kB)
+  → perc.CloseRun.SpreadAt (legTA ix d1 0) d1 (perc.CloseRun.closeD7 (legTA ix d1 0) (legL ix 0) (legS ix 0) kA kB d1) (legL ix 0) (legS ix 0)
+  → (post : Db) × (perc.CoreMatch.tradeWithMatcher mc ix db ≡ ok post)
+unfolding perc.CoreMatch.tradeWithMatcher perc.CoreMatch.legsRun perc.CoreMatch.legRun
+match-close core mc ix db d1 kA kB hh hc hd k1 m1 hl C S =
+  let R = perc.CloseRun.close-off-mark core (legTA ix d1 0) d1 (legL ix 0) (legS ix 0) kA kB C S in
+  let s0 : svm.Contract.step (perc.CoreMatch.matchHead ix db) [] db ≡ ok db = svm.Contract.step-pass _ [] db hh ∙ ap ok (svm.Contract.apply-nil db) in
+  let s2 : svm.Contract.step (perc.CoreMatch.hdrCs ix db d1) [] d1 ≡ ok d1 = svm.Contract.step-pass _ [] d1 hd ∙ ap ok (svm.Contract.apply-nil d1) in
+  let s3 : svm.Contract.step (perc.CoreMatch.legCs ix d1 0) [] d1 ≡ ok d1 = svm.Contract.step-pass _ [] d1 hl ∙ ap ok (svm.Contract.apply-nil d1) in
+  ( R.0 , rw (s0, hc, s2, k1, s3, m1, R.1) refl )
+
+-- a one-leg op 23's head requires the Dex, the taker, the LP, the matcher context and the market writable
+pub head-w : (ix : Ix) (db : Db) → allOk (perc.CoreMatch.matchHead ix db) ≡ true → kM ix ≡ 1
+  → (svm.Account.mem (svm.Account.key ix 0) ix.writable ≡ true) × (svm.Account.mem (svm.Account.key ix 1) ix.writable ≡ true)
+    × (svm.Account.mem (svm.Account.key ix 3) ix.writable ≡ true) × (svm.Account.mem (svm.Account.key ix 5) ix.writable ≡ true)
+    × (svm.Account.mem (svm.Account.key ix 6) ix.writable ≡ true)
+unfolding perc.CoreMatch.matchHead perc.CoreMatch.matchPre perc.CoreMatch.prepCs perc.CoreMatch.prepOne perc.CoreMatch.distinctCs allOk svm.Account.isWritable
+head-w ix db h k1 = let h1 = rw k1 at h in grind_qf h1
+
+-- the leg's fill is the whole close cap of the long (CapL) / short (CapS) side at the post-CPI state
+abbrev pub CapL : Ix → Db → ℕ → Type 0
+CapL ix d1 kA = (legTA ix d1 0).qty ≡ perc.CoreTrade.capOf (svm.Account.fld 8 d1 (legTA ix d1 0).M 208) (svm.Account.fld 8 d1 (legTA ix d1 0).M 224)
+  (svm.Account.fld 8 d1 (legL ix 0) (perc.CoreRefresh.legB kA + 48))
+abbrev pub CapS : Ix → Db → ℕ → Type 0
+CapS ix d1 kB = (legTA ix d1 0).qty ≡ perc.CoreTrade.capOf (svm.Account.fld 8 d1 (legTA ix d1 0).M 216) (svm.Account.fld 8 d1 (legTA ix d1 0).M 232)
+  (svm.Account.fld 8 d1 (legS ix 0) (perc.CoreRefresh.legB kB + 48))
+
+pub ne-w : (k x : ℕ) (w : List ℕ) → svm.Account.mem k w ≡ false → svm.Account.mem x w ≡ true → eqb k x ≡ false
+ne-w k x w n m = perc.CoreRefresh.bsp (eqb k x) (λ z. absurd (let y = rw ((native.Bool.eqb-eq-true_iff _ _).0 z) at n in let q : true ≡ false = sym m ∙ y in cc)) (λ z. z)
+
+-- ==== THE OP-23 CLOSE AS A WORLD-READY RESULT: as `match-close`, and when the matcher's reply leaves every account but
+-- its context alone, every account outside the instruction's writable set is unchanged (the step's `Frame`)
+pub match-close-frame : (core : ℕ) (mc : Ix → Db → svm.Account.Res Db) (ix : Ix) (db d1 : Db) (kA kB : ℕ)
+  → allOk (perc.CoreMatch.matchHead ix db) ≡ true
+  → svm.Cpi.invoke mc ix.prog (perc.CoreMatch.matchCix ix db) db ≡ ok d1
+  → ((k : ℕ) → eqb k (svm.Account.key ix 5) ≡ false → d1 k ≡ db k)
+  → allOk (perc.CoreMatch.hdrCs ix db d1) ≡ true
+  → kM ix ≡ 1 → modeL ix 0 ≡ 1 → allOk (perc.CoreMatch.legCs ix d1 0) ≡ true
+  → (C : perc.CloseRun.CloseAt core (legTA ix d1 0) d1 (legL ix 0) (legS ix 0) kA kB)
+  → perc.CloseRun.SpreadAt (legTA ix d1 0) d1 (perc.CloseRun.closeD7 (legTA ix d1 0) (legL ix 0) (legS ix 0) kA kB d1) (legL ix 0) (legS ix 0)
+  → (post : Db) × (perc.CoreMatch.tradeWithMatcher mc ix db ≡ ok post) × svm.Trace.Frame ix db post
+    × (CapL ix d1 kA → svm.Account.fld 8 post (legL ix 0) (perc.CoreRefresh.legB kA + 48) ≡ 0)
+    × (CapS ix d1 kB → svm.Account.fld 8 post (legS ix 0) (perc.CoreRefresh.legB kB + 48) ≡ 0)
+unfolding perc.CoreMatch.tradeWithMatcher perc.CoreMatch.legsRun perc.CoreMatch.legRun
+match-close-frame core mc ix db d1 kA kB hh hc hm hd k1 m1 hl C S =
+  let R = perc.CloseRun.close-off-mark core (legTA ix d1 0) d1 (legL ix 0) (legS ix 0) kA kB C S in
+  let s0 : svm.Contract.step (perc.CoreMatch.matchHead ix db) [] db ≡ ok db = svm.Contract.step-pass _ [] db hh ∙ ap ok (svm.Contract.apply-nil db) in
+  let s2 : svm.Contract.step (perc.CoreMatch.hdrCs ix db d1) [] d1 ≡ ok d1 = svm.Contract.step-pass _ [] d1 hd ∙ ap ok (svm.Contract.apply-nil d1) in
+  let s3 : svm.Contract.step (perc.CoreMatch.legCs ix d1 0) [] d1 ≡ ok d1 = svm.Contract.step-pass _ [] d1 hl ∙ ap ok (svm.Contract.apply-nil d1) in
+  let HW = head-w ix db hh k1 in
+  ( R.0 , rw (s0, hc, s2, k1, s3, m1, R.1) refl
+  , λ k n.
+      let n0 = ne-w k _ ix.writable n HW.0 in let n1 = ne-w k _ ix.writable n HW.1 in let n3 = ne-w k _ ix.writable n HW.2 in
+      let n5 = ne-w k _ ix.writable n HW.3 in let n6 = ne-w k _ ix.writable n HW.4 in
+      let nL : eqb k (legL ix 0) ≡ false = perc.CoreRefresh.bsp (eqb (perc.CoreMatch.longL ix 0) 0) (λ z. rw z n3) (λ z. rw z n1) in
+      let nS : eqb k (legS ix 0) ≡ false = perc.CoreRefresh.bsp (eqb (perc.CoreMatch.longL ix 0) 0) (λ z. rw z n1) (λ z. rw z n3) in
+      R.2 k n0 n6 nL nS ∙ hm k n5
+  , R.3 , R.4 )
+
+-- ... and the matcher context (5) is none of the Dex (0), the taker (1), the LP (3) or the market (6)
+pub head-nd : (ix : Ix) (db : Db) → allOk (perc.CoreMatch.matchHead ix db) ≡ true → kM ix ≡ 1
+  → (eqb (svm.Account.key ix 0) (svm.Account.key ix 5) ≡ false) × (eqb (svm.Account.key ix 1) (svm.Account.key ix 5) ≡ false)
+    × (eqb (svm.Account.key ix 3) (svm.Account.key ix 5) ≡ false) × (eqb (svm.Account.key ix 6) (svm.Account.key ix 5) ≡ false)
+unfolding perc.CoreMatch.matchHead perc.CoreMatch.matchPre perc.CoreMatch.prepCs perc.CoreMatch.prepOne perc.CoreMatch.distinctCs allOk
+head-nd ix db h k1 =
+  let h1 = rw k1 at h in
+  let x : (svm.Account.isDup ix 5 ≡ false) × (svm.Account.isDup ix 6 ≡ false) × (native.Bool.leb 7 (svm.Account.nAccs ix) ≡ true) = grind_qf h1 in
+  let n7 : 7 ≤ svm.Account.nAccs ix = (native.Bool.leb-eq-true_iff _ _).0 x.2 in
+  let ne : (i j : ℕ) → svm.Account.isDup ix i ≡ false → j < i → i < 7 → eqb (svm.Account.key ix j) (svm.Account.key ix i) ≡ false
+    = λ i j d l m. (native.Bool.eqb-eq-false_iff _ _).1 (λ e. svm.Account.nonDup-ne ix i j d l (omega (l, m, n7)) (sym e)) in
+  ( ne 5 0 x.0 omega omega , ne 5 1 x.0 omega omega , ne 5 3 x.0 omega omega
+  , (native.Bool.eqb-eq-false_iff _ _).1 (λ e. svm.Account.nonDup-ne ix 6 5 x.1 omega (omega n7) e) )

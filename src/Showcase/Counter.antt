@@ -148,20 +148,18 @@ pub chain-buf : (prog D r : ℕ) {CE FS : ℕ → Type 0} {d e : Db} → perc.Co
   → length (d r).bytes ≡ MKT_SIZE → fld 8 e r 400 ≡ fld 8 d r 400
 chain-buf prog D r c l = chain-bufE prog D r (λ z. z) c l
 
--- a step record whose market kept its buffer kept its counter (a Charged step that kept the buffer charged 0)
-pub cb-kept : (d m : Db) (D M F : ℕ) → perc.Showcase.Charge.CB d m D M F → fld 8 m M 400 ≡ fld 8 d M 400 → fld 8 m M 456 ≡ fld 8 d M 456
-cb-kept d m D M F (inl k) b = k.1
-cb-kept d m D M F (inr (inl c)) b = charged-kept d m D M F c b
-cb-kept d m D M F (inr (inr w)) b = w.1
-
 -- the liquidation charge of market r by instruction ix at its own pre-state db and post-state post: an op 12 of
 -- r, and its counter rose by exactly chg = min(sf, buffer) (mod 2^64) and its buffer fell by chg, sf the
 -- liquidated leg's genuine shortfall at db (0 when not bankrupt)
 abbrev pub chgOf : Ix → Db → ℕ → ℕ
 chgOf ix db r = perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) r (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db r 400)
 
+-- the ops that run a bankrupt settle on market `key ix 1`: 12 Liquidate and 13 ClearDeadLeg
+abbrev pub BkOp : ℕ → Bool
+BkOp n = eqb n 12 || eqb n 13
+
 abbrev pub LiqCharge : Ix → Db → Db → ℕ → Type 0
-LiqCharge ix db post r = (rd 1 ix.ixd 0 ≡ 12) × (key ix 1 ≡ r)
+LiqCharge ix db post r = (BkOp (rd 1 ix.ixd 0) ≡ true) × (key ix 1 ≡ r)
   × (fld 8 post r 456 ≡ (fld 8 db r 456 + chgOf ix db r) % perc.CoreRefresh.U64) × (fld 8 post r 400 + chgOf ix db r ≡ fld 8 db r 400)
   × ((post r).owner ≡ (db r).owner) × (length (post r).bytes ≡ length (db r).bytes) × ((db r).lamports ≤ (post r).lamports)
 
@@ -194,14 +192,33 @@ liq-charge core ix db post r L pc nt n22 o l rk =
     = std.Path.subst (λ x. fld 8 L.s1 x 456 ≡ (fld 8 db x 456 + perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) x (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db x 400)) % perc.CoreRefresh.U64) rk hd.1 in
   let h0 : fld 8 L.s1 r 400 + perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) r (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db r 400) ≡ fld 8 db r 400
     = std.Path.subst (λ x. fld 8 L.s1 x 400 + perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) x (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db x 400) ≡ fld 8 db x 400) rk hd.0 in
-  (L.op, rk, c0 ∙ c1 ∙ h1, omega (h0, b400, tb), f.1 ∙ t.0 ∙ H.own r, ap length f.0 ∙ t.1 ∙ H.len r, omega (f.2, t.3, H.lam r))
+  (rw L.op refl, rk, c0 ∙ c1 ∙ h1, omega (h0, b400, tb), f.1 ∙ t.0 ∙ H.own r, ap length f.0 ∙ t.1 ∙ H.len r, omega (f.2, t.3, H.lam r))
+  where
+    noE : (a b : Account) → CR a b ⊎ (ChgSeen r × perc.CoreLiqPost.NoE r) → CR a b
+    noE a b (inl c) = c
+    noE a b (inr z) = absurd z.1
+
+-- A DEAD-LEG CLEAR OF r: the same exact charge (its settle is the chain's first step; no fee transfer)
+pub clear-charge : (ix : Ix) (db post : Db) (r : ℕ) (C : perc.CoreClearPost.CPost13 ix db post) → length (db r).bytes ≡ MKT_SIZE
+  → key ix 1 ≡ r → LiqCharge ix db post r
+clear-charge ix db post r C l rk =
+  let H = C.hsp in let hd = C.head in
+  let l1 : length (C.s1 r).bytes ≡ MKT_SIZE = H.len r ∙ l in
+  let t = noE (C.s1 r) (post r) (chain-cr ix.prog (key ix 0) r C.tail l1) in
+  let tb : fld 8 post r 400 ≡ fld 8 C.s1 r 400 = chain-buf ix.prog (key ix 0) r C.tail l1 in
+  let c1 : fld 8 post r 456 ≡ fld 8 C.s1 r 456 = unfold fld in t.2 in
+  let h1 : fld 8 C.s1 r 456 ≡ (fld 8 db r 456 + chgOf ix db r) % perc.CoreRefresh.U64
+    = std.Path.subst (λ x. fld 8 C.s1 x 456 ≡ (fld 8 db x 456 + perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) x (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db x 400)) % perc.CoreRefresh.U64) rk hd.1 in
+  let h0 : fld 8 C.s1 r 400 + chgOf ix db r ≡ fld 8 db r 400
+    = std.Path.subst (λ x. fld 8 C.s1 x 400 + perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) x (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db x 400) ≡ fld 8 db x 400) rk hd.0 in
+  (rw C.op refl, rk, c1 ∙ h1, omega (h0, tb), t.0 ∙ H.own r, t.1 ∙ H.len r, omega (t.3, H.lam r))
   where
     noE : (a b : Account) → CR a b ⊎ (ChgSeen r × perc.CoreLiqPost.NoE r) → CR a b
     noE a b (inl c) = c
     noE a b (inr z) = absurd z.1
 
 -- ==== WHAT ONE CORE INSTRUCTION DOES TO MARKET r's COUNTER: it keeps it, unless it is a mode-0 liquidation
--- of r (`LiqE`) whose bankrupt settle charged r
+-- of r (`LiqE`) or a dead-leg clear of r (`ClrE`) whose bankrupt settle charged r
 pub claim-run : (fresh : Ix → Db → List (Bool × ℕ)) (mc : Ix → Db → svm.Account.Res Db) (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 17
   → perc.Global.coreRun fresh mc ix db ≡ ok post → perc.CoreClaim.claimResolved ix db ≡ ok post
 unfolding perc.Global.coreRun perc.CoreAll.ownRun
@@ -239,154 +256,23 @@ core-cr core fresh mc ix db post r h pc nt n22 o l = sp (perc.Showcase.PnlTrace.
         nl : CR (db r) (L.mid r) ⊎ (ChgSeen r × perc.CoreLiqPost.LiqE ix r) → eqb r (key ix 1) ≡ false → CR (db r) (post r)
         nl (inl c) e1 = cr-pre.tr (db r) (L.mid r) (post r) c (kept-cr (L.mid r) (post r) (fee-kept core ix db post r L pc nt n22 (c.0 ∙ o)))
         nl (inr z) e1 = absurd (let y : eqb r (key ix 1) ≡ true = rw z.1.0 (eqb-refl (key ix 1)) in let w : true ≡ false = rw y at e1 in cc)
-    sp (inr (inr (inr (inr (inr (inl T)))))) = inl (noTE (db r) (post r) (chain-cr ix.prog (key ix 0) r T.ch l))
+    sp (inr (inr (inr (inr (inr (inl (inl T))))))) = inl (noTE (db r) (post r) (chain-cr ix.prog (key ix 0) r T.ch l))
+    sp (inr (inr (inr (inr (inr (inl (inr C))))))) = bsplit (eqb r (key ix 1))
+      (λ e1. inr (clear-charge ix db post r C l (sym ((eqb-eq-true_iff _ _).0 e1))))
+      (λ e1. inl (nc (chain-cr ix.prog (key ix 0) r C.ch l) e1))
+      where
+        nc : CR (db r) (post r) ⊎ (ChgSeen r × perc.CoreClearPost.ClrE ix r) → eqb r (key ix 1) ≡ false → CR (db r) (post r)
+        nc (inl c) e1 = c
+        nc (inr z) e1 = absurd (let y : eqb r (key ix 1) ≡ true = rw z.1 (eqb-refl (key ix 1)) in let w : true ≡ false = rw y at e1 in cc)
     sp (inr (inr (inr (inr (inr (inr c)))))) =
       inl (cash-cr core db post _ _ r (perc.Buckets.core-cash core fresh ix db post c pc nt n22) (perc.Capital.core-lam core fresh ix db post c) o l)
 
--- the escape through a module's CPI: that CPI was a Core op 12 of r, with its charge on its own states
+-- the escape through a module's CPI: that CPI was a Core op 12 or 13 of r, with its charge on its own states
 abbrev pub ChgEsc : ℕ → ℕ → Type 0
 ChgEsc core r = (cix : Ix) × (d : Db) × (d' : Db) × (cix.prog ≡ core) × LiqCharge cix d d' r
 
--- a module's CPI: to Core (its run on the CPI's accounts) or to any third party (it cannot write Core's accounts)
-pub callee-cr : (I : perc.Global.Ids) (P : perc.Global.Params) (me : ℕ) (outer : List ℕ) (r : ℕ) (a1 : Account)
-  → a1.owner ≡ I.core → length a1.bytes ≡ MKT_SIZE
-  → perc.Global.CalleeI (λ d. CR a1 (d r) ⊎ ChgEsc I.core r) (perc.Global.coreCallee I P me outer) me
-unfolding svm.Cpi.restrict perc.Global.base
-callee-cr I P me outer r a1 o1 l1 cix d d' h j = go1 j
-  where
-    go1 : CR a1 (d r) ⊎ ChgEsc I.core r → CR a1 (d' r) ⊎ ChgEsc I.core r
-    go1 (inr x) = inr x
-    go1 (inl cr) = go (perc.Global.callee-elim I P me outer cix d d' h)
-      where
-        go : perc.Global.CoreCall I P me outer cix d d' ⊎ perc.Global.ThirdCall I P me outer cix d d' → CR a1 (d' r) ⊎ ChgEsc I.core r
-        go (inl c) =
-          let q = svm.Cpi.invoke-ok _ me cix d d' c.inv in
-          pick q.0 (core-cr I.core (perc.Global.freshOf P) (perc.Global.matcherOf I P) cix d q.0 r q.1 c.pc I.coreNotTok I.coreNotTok22 (cr.0 ∙ o1) (cr.1 ∙ l1)) (rw (← q.3) refl)
-          where
-            pick : (p : Db) → CR (d r) (p r) ⊎ LiqCharge cix d p r → d' r ≡ cond (mem r cix.accs) (p r) (d r) → CR a1 (d' r) ⊎ ChgEsc I.core r
-            pick p (inl cp) e = inl (rw e (bsplit (mem r cix.accs) (λ m. rw m (cr-pre.tr a1 (d r) (p r) cr cp)) (λ m. rw m cr)))
-            pick p (inr z) e = inr (cix, d, p, c.pc, z)
-        go (inr t) =
-          let k = (svm.Trace.foreign-callee-ok (perc.Global.base I P) me outer P.fc cix d d' t.inv).0.others r (rw (cr.0 ∙ o1) (perc.Global.core-mem I P)) in
-          inl (cr-pre.tr a1 (d r) (d' r) cr (kept-cr (d r) (d' r) k))
-
-pub local-cr : (I : perc.Global.Ids) (p r : ℕ) (a1 : Account) → a1.owner ≡ I.core → (p ≡ I.core → ⊥)
-  → perc.Global.LocalI (λ d. CR a1 (d r) ⊎ ChgEsc I.core r) p
-local-cr I p r a1 o1 nc cs es d d' hs w j = go j
-  where
-    go : CR a1 (d r) ⊎ ChgEsc I.core r → CR a1 (d' r) ⊎ ChgEsc I.core r
-    go (inr x) = inr x
-    go (inl cr) = inl (cr-pre.tr a1 (d r) (d' r) cr (kept-cr (d r) (d' r) (svm.Trace.step-others p cs es d d' hs w r (λ x. nc (sym x ∙ cr.0 ∙ o1)))))
-
--- the escape: the instruction is a Core op 12 of r whose exact charge (on its own pre- and post-state) is
+-- the escape: the instruction is a Core op 12 or 13 of r whose exact charge (on its own pre- and post-state) is
 -- given, or a module's CPI was one (the counter held until then)
 abbrev pub CntFirst : ℕ → Account → ℕ → Ix → Db → Db → Type 0
 CntFirst core a0 r ix d p = (((ix.prog ≡ core) × LiqCharge ix d p r) ⊎ ChgEsc core r) × CR a0 (d r)
 
-pub cr-watch : (I : perc.Global.Ids) (P : perc.Global.Params) (r : ℕ) (a0 : Account) → a0.owner ≡ I.core → length a0.bytes ≡ MKT_SIZE
-  → svm.Trace.WatchR (perc.Global.world I P) r a0 CR (CntFirst I.core a0 r)
-unfolding perc.Global.world
-cr-watch I P r a0 o0 l0 = record
-  { ours = λ ix db post m so h k0. go ix db post m (eqb ix.prog I.core) (eqb ix.prog I.ins) refl refl h k0
-  ; foreign = λ ix db post m so f sp k0. inl (kept-cr (db r) (post r) (f.others r (rw (k0.0 ∙ o0) (unfold mem in grind_qf (eqb-refl I.core))))) }
-  where
-    fin2 : (ix : Ix) (db post : Db) → CR a0 (db r) → CR (db r) (post r) ⊎ ChgEsc I.core r → CR (db r) (post r) ⊎ CntFirst I.core a0 r ix db post
-    fin2 ix db post k0 (inl c) = inl c
-    fin2 ix db post k0 (inr x) = inr (inr x, k0)
-    top : (ix : Ix) (db0 post0 : Db) → CR a0 (db0 r) → CR (db0 r) (post0 r) ⊎ LiqCharge ix db0 post0 r → ix.prog ≡ I.core → CR (db0 r) (post0 r) ⊎ CntFirst I.core a0 r ix db0 post0
-    top ix db0 post0 k0 (inl c) pc = inl c
-    top ix db0 post0 k0 (inr z) pc = inr (inl (pc, z), k0)
-    go : (ix : Ix) (db post : Db) → mem ix.prog (perc.Global.world I P).regIds ≡ true → (t u : Bool) → eqb ix.prog I.core ≡ t → eqb ix.prog I.ins ≡ u
-      → cond t (perc.Global.coreRun (perc.Global.freshOf P) (perc.Global.matcherOf I P) ix db) (cond u (perc.Ins.Module.dispatch perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db)
-          (perc.Global.vaultRun P.env (perc.Global.coreCallee I P I.vault ix.signers) ix db)) ≡ ok post
-      → CR a0 (db r) → CR (db r) (post r) ⊎ CntFirst I.core a0 r ix db post
-    go ix db post m true u e e2 h k0 =
-      top ix db post k0 (core-cr I.core (perc.Global.freshOf P) (perc.Global.matcherOf I P) ix db post r h ((eqb-eq-true_iff _ _).0 e) I.coreNotTok I.coreNotTok22 (k0.0 ∙ o0) (k0.1 ∙ l0)) ((eqb-eq-true_iff _ _).0 e)
-    go ix db post m false true e e2 h k0 =
-      let pi : ix.prog ≡ I.ins = (eqb-eq-true_iff _ _).0 e2 in
-      let a1 = db r in
-      fin2 ix db post k0 (back (perc.Global.ins-keepsI (λ d. CR a1 (d r) ⊎ ChgEsc I.core r) perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db post
-        (local-cr I ix.prog r a1 (k0.0 ∙ o0) ((eqb-eq-false_iff _ _).0 e))
-        (λ cix d d' hc j. callee-cr I P I.ins ix.signers r a1 (k0.0 ∙ o0) (k0.1 ∙ l0) cix d d' (rw pi at hc) j)
-        (λ hi. absurd cc) h (inl (cr-pre.rf a1))))
-      where
-        back : CR (db r) (post r) ⊎ ChgEsc I.core r → CR (db r) (post r) ⊎ ChgEsc I.core r
-        back x = x
-    go ix db post m false false e e2 h k0 =
-      let pv : ix.prog ≡ I.vault = (eqb-eq-true_iff _ _).0 (unfold mem in grind_qf (m, e, e2)) in
-      let a1 = db r in
-      fin2 ix db post k0 (perc.Global.vault-keepsI (λ d. CR a1 (d r) ⊎ ChgEsc I.core r) P.env (perc.Global.coreCallee I P I.vault ix.signers) ix db post
-        (local-cr I ix.prog r a1 (k0.0 ∙ o0) ((eqb-eq-false_iff _ _).0 e))
-        (λ cix d d' hc j. callee-cr I P I.vault ix.signers r a1 (k0.0 ∙ o0) (k0.1 ∙ l0) cix d d' (rw pv at hc) j)
-        h (inl (cr-pre.rf a1)))
-
--- ==== TRACE THEOREM (S06 counter provenance): from ANY state g, along ANY trace to ANY d, a Core market r
--- keeps its owner program, size and cumBadDebtPaid counter, and its lamports never fall — unless some
--- instruction of the trace ran a bankrupt settle on r (`ChgSeen`): there the buffer fell by exactly
--- min(sf, buffer) and the counter rose by that, sf > 0 the settled leg's genuine shortfall (and up to that
--- instruction all of the above held).
-pub counter-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm.Trace.St) (rc : svm.Trace.Reach (perc.Global.world I P) g d) (r : ℕ)
-  → (g.db r).owner ≡ I.core → length (g.db r).bytes ≡ MKT_SIZE → 0 < (g.db r).lamports
-  → CR (g.db r) (d.db r) ⊎ svm.Trace.reachHas rc (CntFirst I.core (g.db r) r)
-counter-trace I P g d rc r o l lp = svm.Trace.watch-reach (perc.Global.world I P) r CR (CntFirst I.core (g.db r) r) cr-pre g d (cr-watch I P r (g.db r) o l) lp rc
-
-
--- ==== OP-LEVEL FRAMES (Lean's per-op counter frames): a trade, an op 23 trade with its matcher CPI, and a
--- refresh keep EVERY market's buffer and counter exactly
-abbrev pub BC : Db → Db → ℕ → Type 0
-BC db post r = (fld 8 post r 400 ≡ fld 8 db r 400) × (fld 8 post r 456 ≡ fld 8 db r 456)
-
-pub trade-frame : (ix : Ix) (db post : Db) (r : ℕ) → perc.CoreTradePost.TPost ix db post → length (db r).bytes ≡ MKT_SIZE → BC db post r
-trade-frame ix db post r T l =
-  let c = chain-cr ix.prog (key ix 0) r T.ch l in
-  (chain-bufE ix.prog (key ix 0) r (λ z. z refl) T.ch l, unfold fld in sel c)
-  where
-    sel : CR (db r) (post r) ⊎ (ChgSeen r × perc.CoreTradePost.TE r) → rd 8 (post r).bytes 456 ≡ rd 8 (db r).bytes 456
-    sel (inl x) = x.2
-    sel (inr z) = absurd (z.1 refl)
-
-pub match-frame : (mc : Ix → Db → svm.Account.Res Db) (core : ℕ) (ix : Ix) (db post : Db) (r : ℕ) → perc.CoreMatchPost.MPost mc ix db post
-  → ix.prog ≡ core → (db r).owner ≡ core → length (db r).bytes ≡ MKT_SIZE → BC db post r
-match-frame mc core ix db post r m pc o l =
-  let k = svm.Cpi.invoke-caller-owned mc ix.prog _ db m.mid r m.cpi (o ∙ sym pc) (unfold perc.CoreMatch.matchCix in m.hd.np) in
-  let l1 : length (m.mid r).bytes ≡ MKT_SIZE = ap length k.0 ∙ l in
-  let c = chain-cr ix.prog (key ix 0) r m.ch.0 l1 in
-  ( chain-bufE ix.prog (key ix 0) r (λ z. z refl) m.ch.0 l1 ∙ svm.Account.fld-bytes 8 db m.mid r 400 k.0
-  , unfold fld in (sel c ∙ rw k.0 refl) )
-  where
-    sel : CR (m.mid r) (post r) ⊎ (ChgSeen r × perc.CoreTradePost.TE r) → rd 8 (post r).bytes 456 ≡ rd 8 (m.mid r).bytes 456
-    sel (inl x) = x.2
-    sel (inr z) = absurd (z.1 refl)
-
-pub refresh-frame : (ix : Ix) (db post : Db) (r : ℕ) → perc.CoreRefresh.refreshLeg ix db ≡ ok post → length (db r).bytes ≡ MKT_SIZE → BC db post r
-refresh-frame ix db post r h l =
-  let R = perc.CoreRefresh.refresh-post ix db post h in
-  bsplit (eqb r (key ix 1))
-    (λ e1. let rk : r ≡ key ix 1 = (eqb-eq-true_iff _ _).0 e1 in
-      let b : fld 8 post (key ix 1) 400 ≡ fld 8 db (key ix 1) 400 = R.keep.9 in
-      rw rk (b, cb-kept db post (key ix 0) (key ix 1) (key ix 2) (perc.Showcase.Charge.cb-refreshOp ix db post h) b))
-    (λ e1. let f = R.frame r (ne-size db r (key ix 0) 136 l R.dmp.lD (λ z. absurd cc)) e1 (ne-size db r (key ix 2) 976 l R.dmp.lF (λ z. absurd cc)) in
-      (svm.Account.fld-bytes 8 db post r 400 (ap (λ a. a.bytes) f), svm.Account.fld-bytes 8 db post r 456 (ap (λ a. a.bytes) f)))
-
-
--- a mode-1 liquidation (the takeover) keeps EVERY market's buffer and counter: its settle has no shortfall
-pub liq1-frame : (core : ℕ) (ix : Ix) (db post : Db) (r : ℕ) (L : perc.CoreLiqPost.LPost ix db post) → perc.CoreLiq.modeOf ix ≡ 1
-  → ix.prog ≡ core → (core ≡ TOKEN_PROGRAM → ⊥) → (core ≡ TOKEN_2022_PROGRAM → ⊥) → (db r).owner ≡ core → length (db r).bytes ≡ MKT_SIZE → BC db post r
-liq1-frame core ix db post r L m1 pc nt n22 o l = bsplit (eqb r (key ix 1))
-  (λ e1. let rk : key ix 1 ≡ r = sym ((eqb-eq-true_iff _ _).0 e1) in
-    let c = liq-charge core ix db post r L pc nt n22 o l rk in
-    let z : chgOf ix db r ≡ 0 = std.Path.subst (λ x. perc.CoreRefresh.mn (perc.Showcase.Charge.sfOf db (key ix 0) x (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db x 400) ≡ 0) rk
-      (rw (L.m1sf m1) (unfold perc.CoreRefresh.mn in grind_qf)) in
-    let a0 : fld 8 db r 456 + chgOf ix db r ≡ fld 8 db r 456 = omega z in
-    (omega (c.3, z), c.2 ∙ rw a0 (native.Nat.mod-eq_of_lt (svm.Account.fld-lt 8 db r 456))))
-  (λ e1. let ne : perc.CoreLiqPost.LiqE ix r → ⊥ = λ x. let y : eqb r (key ix 1) ≡ true = rw x.0 (eqb-refl (key ix 1)) in let w : true ≡ false = rw y at e1 in absurd cc in
-    let c = chain-cr ix.prog (key ix 0) r L.ch l in
-    let k = fee-kept core ix db post r L pc nt n22 ((sel c ne).0 ∙ o) in
-    let b0 : fld 8 post r 400 ≡ fld 8 L.mid r 400 = unfold fld in rw k.0 refl in
-    let c0 : fld 8 post r 456 ≡ fld 8 L.mid r 456 = unfold fld in rw k.0 refl in
-    let c1 : fld 8 L.mid r 456 ≡ fld 8 db r 456 = unfold fld in (sel c ne).2 in
-    ( b0 ∙ chain-bufE ix.prog (key ix 0) r ne L.ch l , c0 ∙ c1 ))
-  where
-    sel : CR (db r) (L.mid r) ⊎ (ChgSeen r × perc.CoreLiqPost.LiqE ix r) → (perc.CoreLiqPost.LiqE ix r → ⊥) → CR (db r) (L.mid r)
-    sel (inl c) ne = c
-    sel (inr z) ne = absurd (ne z.1)

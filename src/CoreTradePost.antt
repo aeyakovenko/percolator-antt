@@ -105,8 +105,8 @@ seg-pfl prog D M {E = E} {CE = CE} {FS = FS} d e X Y es cs kx ky yx ft nl q m1 m
   let S = seg-quiet prog D M X d e es kx (λ k a b c. ft k b c) nl q m1 m2 (perc.CoreRefresh.oir-miss es d M oq) pn r.1 fm fx in
   (S.0, S.1, S.2 Y ky yx, S.3)
 
-pub ok3 : {xs ys zs : List (Bool × ℕ)} → allOk (std.List.◌++◌ xs (std.List.◌++◌ ys zs)) ≡ true → allOk zs ≡ true
-ok3 {xs} {ys} {zs} h = let a = rw (svm.Contract.allOk-append xs _, svm.Contract.allOk-append ys zs) at h in grind_qf a
+pub ok4 : {xs ys zs ws : List (Bool × ℕ)} → allOk (std.List.◌++◌ xs (std.List.◌++◌ ys (std.List.◌++◌ zs ws))) ≡ true → allOk ws ≡ true
+ok4 {xs} {ys} {zs} {ws} h = let a = rw (svm.Contract.allOk-append xs _, svm.Contract.allOk-append ys _, svm.Contract.allOk-append zs ws) at h in grind_qf a
 
 -- ---- MODE 1 (close)
 pub close-seg : (a : perc.CoreTrade.TA) (A B : ℕ) {E CE FS : ℕ → Type 0} (db post : Db)
@@ -138,17 +138,25 @@ close-seg a A B {E = E} {CE = CE} {FS = FS} db post kA0 kB0 ab cA cB fM fA fB h 
   let kA2 = S2.2 A S1.1 ab in
   -- 3. the bilateral market reduce
   let d2 = b2.0 in
-  let redL = perc.CoreTrade.redOf (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (perc.CoreRefresh.legB kA + 48)) a.qty in
-  let redS = perc.CoreTrade.redOf (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (perc.CoreRefresh.legB kB + 48)) a.qty in
+  let redL0 = perc.CoreTrade.redOf (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (perc.CoreRefresh.legB kA + 48)) a.qty in
+  let redS0 = perc.CoreTrade.redOf (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (perc.CoreRefresh.legB kB + 48)) a.qty in
+  let redL = perc.CoreTrade.redClr (fld 8 d2 A (perc.CoreRefresh.legB kA + 48)) redL0 (fld 8 d2 B (perc.CoreRefresh.legB kB + 48) - redS0) (fld 8 d2 M 208 - a.qty) (fld 8 d2 M 224 - redL0) in
+  let redS = perc.CoreTrade.redClr (fld 8 d2 B (perc.CoreRefresh.legB kB + 48)) redS0 (fld 8 d2 A (perc.CoreRefresh.legB kA + 48) - redL0) (fld 8 d2 M 216 - a.qty) (fld 8 d2 M 232 - redS0) in
   let e3 = perc.CoreTrade.reduceMkt d2 M a.qty redL redS in
-  let b3 = bind-ok _ _ post b2.2 in
-  let S3 = seg-mkt a.prog D M A B {E = E} {CE = CE} {FS = FS} d2 b3.0 e3 _ kA2 S2.1 ba
+  let cs3 = std.List.◌++◌ (perc.CoreTrade.redOk (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (perc.CoreRefresh.legB kA + 48)) a.qty)
+      (std.List.◌++◌ (perc.CoreTrade.redOk (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (perc.CoreRefresh.legB kB + 48)) a.qty)
+      (std.List.◌++◌ (perc.CoreTrade.capCs d2 M A B kA kB a.qty redL0 redS0) (perc.CoreTrade.reduceCs d2 M A B kA kB a.qty redL redS))) in
+  let b3 = bind-ok (step cs3 e3 d2) _ post b2.2 in
+  let S3 = seg-mkt a.prog D M A B {E = E} {CE = CE} {FS = FS} d2 b3.0 e3 cs3 kA2 S2.1 ba
       (λ k b. unfold perc.CoreTrade.reduceMkt svm.Contract.foot svm.Contract.effKey mem in grind_qf b)
       (unfold perc.CoreTrade.reduceMkt svm.Serial.noLam in refl)
       (unfold quiet perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf (kA2.dm, kA2.df, kA2.mf))
       (unfold perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf kA2.mf)
       (unfold perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf kA2.mf)
-      (λ c o. perc.CoreRed.reduce-oir d2 M A B kA kB a.qty redL redS kA2.lM o (ok3 c))
+      (λ c o. perc.CoreRed.reduce-oir d2 M A B kA kB a.qty redL redS kA2.lM o
+        (ok4 {xs = perc.CoreTrade.redOk (fld 8 d2 M 208) (fld 8 d2 M 224) (fld 8 d2 A (perc.CoreRefresh.legB kA + 48)) a.qty}
+          {ys = perc.CoreTrade.redOk (fld 8 d2 M 216) (fld 8 d2 M 232) (fld 8 d2 B (perc.CoreRefresh.legB kB + 48)) a.qty}
+          {zs = perc.CoreTrade.capCs d2 M A B kA kB a.qty redL0 redS0} c))
       (perc.Showcase.PnlStep.pnl-monly e3 d2 D M A (unfold perc.Showcase.PnlStep.pqM perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf (kA2.dm, perc.Showcase.PnlStep.flp kA2.dm, svm.Account.eqb-refl M))
         (unfold perc.Showcase.PnlStep.legsQ perc.Showcase.PnlStep.legQ perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf (perc.Showcase.PnlStep.flp kA2.mf))
         (unfold perc.CoreTrade.reduceMkt missesAll svm.Contract.misses in grind_qf (svm.Account.eqb-refl M))) b3.1 fM fA in
@@ -260,6 +268,17 @@ fee-seg prog D M {E = E} {CE = CE} {FS = FS} d e X Y fee kx ky yx h ce fm fx = b
     (S.0, S.1, S.2 Y ky yx))
 
 -- a fee leaves the market's mark
+pub fee-oi : (prog D M X fee : ℕ) (d e : Db) → Kinds prog d D M X → perc.CoreTrade.feeStep D M X fee d ≡ ok e
+  → (fld 8 e M 208 ≡ fld 8 d M 208) × (fld 8 e M 216 ≡ fld 8 d M 216)
+unfolding perc.CoreTrade.feeStep
+fee-oi prog D M X fee d e kx h = bsp (eqb fee 0)
+  (λ z. let p : d ≡ e = ok-inj d e (rw z at h) in rw (← p) (refl, refl))
+  (λ z. let q = step-ok _ _ d e (rw z at h) in
+    rw (← q.1) (svm.Contract.fld-apply-miss (perc.CoreTrade.feeEffects d D M X fee) d M 208 8
+      (unfold perc.CoreTrade.feeEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (kx.dm, kx.mf, perc.Showcase.PnlStep.flp kx.dm)),
+      svm.Contract.fld-apply-miss (perc.CoreTrade.feeEffects d D M X fee) d M 216 8
+      (unfold perc.CoreTrade.feeEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (kx.dm, kx.mf, perc.Showcase.PnlStep.flp kx.dm))))
+
 pub fee-mark : (prog D M X fee : ℕ) (d e : Db) → Kinds prog d D M X → perc.CoreTrade.feeStep D M X fee d ≡ ok e
   → fld 8 e M 80 ≡ fld 8 d M 80
 unfolding perc.CoreTrade.feeStep
@@ -357,7 +376,10 @@ open-seg a A B {E = E} {CE = CE} {FS = FS} db post kA0 kB0 ab cA cB fM fA fB h =
       (om d8 M a.qty a.exec o D A S8.2).4
       (λ c oo. let V = perc.CoreRed.openv-oir d5 M A B kA kB a.qty (step-ok _ [] d5 b6.0 b6.1).0 in
         perc.CoreRed.open-oir d8 M a.qty a.exec o S8.2.lM V.0 V.1 V.2 V.3 V.4 V.5 (fld 8 d5 M 80)
-          (fee-mark a.prog D M B o.fee b7.0 d8 S7.2 b8.1 ∙ fee-mark a.prog D M A o.fee b6.0 b7.0 (rw (← e6) kA5) b7.1 ∙ rw (← e6) refl) V.6 V.7)
+          (fee-mark a.prog D M B o.fee b7.0 d8 S7.2 b8.1 ∙ fee-mark a.prog D M A o.fee b6.0 b7.0 (rw (← e6) kA5) b7.1 ∙ rw (← e6) refl) V.6 V.7
+          (λ z. let f8 = fee-oi a.prog D M B o.fee b7.0 d8 S7.2 b8.1 in let f7 = fee-oi a.prog D M A o.fee b6.0 b7.0 (rw (← e6) kA5) b7.1 in
+            let g : (fld 8 b6.0 M 208 ≡ fld 8 d5 M 208) × (fld 8 b6.0 M 216 ≡ fld 8 d5 M 216) = rw (← e6) (refl, refl) in
+            let bb = oo.4 z in unfold perc.CoreTrade.openV in omega (f8.0, f8.1, f7.0, f7.1, g.0, g.1, bb)))
       (perc.Showcase.PnlStep.pnl-monly e9 d8 D M A (unfold perc.Showcase.PnlStep.pqM perc.CoreTrade.openMkt missesAll svm.Contract.misses in grind_qf only (S8.2.dm, perc.Showcase.PnlStep.flp S8.2.dm, svm.Account.eqb-refl M))
         (unfold perc.Showcase.PnlStep.legsQ perc.Showcase.PnlStep.legQ perc.CoreTrade.openMkt missesAll svm.Contract.misses in grind_qf only (perc.Showcase.PnlStep.flp S8.2.mf))
         (unfold perc.CoreTrade.openMkt missesAll svm.Contract.misses in grind_qf only (svm.Account.eqb-refl M))) b9.1 fM fA in

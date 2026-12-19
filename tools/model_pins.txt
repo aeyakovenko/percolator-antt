@@ -17,6 +17,8 @@ sigOk 8d6a960640806c93
 fChk 35146945d28cb545
 foreignCallee d86de5ff03ff228d
 allK a58f708d5e978bd5
+perc.LpExitBytes.WdTx0 3e4ba7f4f93a24fd
+perc.LpExitBytes.WdCore 93238d051c599858
 perc.Exit.LpExit d55a21e88d7a3a24
 perc.CoreExit.CollExit 3ebb836f214ab698
 perc.Showcase/Winner.WinExit 36a2ca90ca447b81

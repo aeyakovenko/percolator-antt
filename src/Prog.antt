@@ -1,0 +1,19 @@
+-- PERCOLATOR'S PROGRAMS IN PROG, compiled to sBPF by svm-antt's verified compiler (svm.sBPF): the
+-- insurance module (InsFull: the shipped ELF), its pilot (Ins), the oracle adapter, Core (in progress),
+-- and their bridges to percolator-antt's models and per-program theorems
+pub mod Oracle
+pub mod Ins
+pub mod InsSpec
+pub mod InsBridge
+pub mod InsCert
+pub mod InsFull
+pub mod InsRt
+pub mod InsStrict
+pub mod InsS
+pub mod InsBridgeD
+pub mod InsBridgeW
+pub mod Core
+pub mod SpecEq
+pub mod InsCpi
+pub mod WdStrict
+pub mod InsMeter

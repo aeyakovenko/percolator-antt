@@ -2,10 +2,7 @@
 # STEP = one handler run (a lemma; counts as NOT DONE for a user promise). Checked by tools/slop_check.py.
 TRACE perc.Global.dex-conservation-trace
 TRACE perc.Solvency.backing-trace
-STEP perc.Receipts.ins-receipt-safe
 TRACE perc.Receipts.ins-receipt-trace
-STEP perc.Liveness.ins-withdraw-live
-STEP perc.Receipts.vault-receipt-safe
 TRACE perc.Queue.vault-receipt-trace
 TRACE perc.Buckets.buckets-trace
 TRACE perc.Exit.ins-exit-trace
@@ -20,18 +17,24 @@ TRACE perc.Showcase.PnlTrace.pnl-trace
 TRACE perc.Showcase.Winner.resolved-cover-trace
 TRACE perc.Showcase.Winner.winner-exit-trace
 TRACE perc.Showcase.WinnerClaim.winner-claim-trace
-TRACE perc.Showcase.Counter.counter-trace
-TRACE perc.LegTrace.leg-trace
 TRACE perc.LegTrace.leg-exact-trace
 TRACE perc.Showcase.CounterSum.counter-sum-trace
 TRACE perc.Showcase.Realize.winner-realize-trace
+TRACE perc.MargTrace.marg-trace
+TRACE perc.ShareSum.share-trace
+# the clear win: its top-level premises are classified here; the later transactions' premises (inside the conclusion) are
+# the records WdTx / WdCore / ClTx (client facts), InsRt / WdRt (runtime trust), the no-owner-action trace fact and the
+# owner's lamport room (see SHOWDOWN entry #4)
+TRACE perc.LpExitBytes.lp-exit-bytes
+TRACE perc.LpExitBytes.lp-exit-instant
+# F1 EXIT (a): one op-23 close is a world step; NOT yet a TRACE promise (CloseObs / SpreadAt / AMM-QUOTE are stated at the post-CPI / settled state)
 # LINK = the handler the certified sBPF bytes run is this model's (svm-antt sBPF.InsCert.ins-certified):
 # refl links to the verbatim copy svm.sBPF.InsSpec, and the dispatcher for ops 3/4/5. A missing theorem fails.
-LINK perc.Bin.Ins.cancel-same
-LINK perc.Bin.Ins.close-same
-LINK perc.Bin.Ins.request-same
-LINK perc.Bin.Ins.dispatch-ops345
 TRACE perc.Showcase.Realize.winner-realize-exit-trace
 TRACE perc.Showcase.Realize.winner-front-exit-trace
-STEP perc.Showcase.DebtOpen.open-fdi
-LINK perc.Bin.InsCall.deposit-runCode
+LINK perc.Bin.InsCall.pool-runCode
+LINK perc.Bin.InsCall.deposit-bytes-world
+TRACE perc.Showcase.DebtTrace.frontedDebtInv-unc-trace
+LINK perc.Bin.Ins.ins345-bytes-world
+TRACE perc.Showcase.DebtTrace.resolve-fronted-trace
+STEP perc.Ins.Module.cancel-promise

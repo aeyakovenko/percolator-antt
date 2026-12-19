@@ -1,0 +1,390 @@
+-- FRONTED DEBT ON THE OTHER MARKETS: an op on market M writes, in every portfolio, only slots that are inactive or
+-- keyed to M (before and after), header fields, and the accounts of M and the Dex. Then every other market's
+-- raw·entry sums and raw sums are unchanged, and so is FDI there (`othm-fdi`). The relation `OthM` composes
+-- along an op's stages (`othm-trans`); `othm-step` builds it for one stage.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use leb, ltb, eqb, eqb-eq-true_iff, eqb-eq-false_iff, ltb-eq-true_iff
+from native.List use length
+from std.Bool use Bool, true, false, cond, ◌&&◌, ◌||◌, not
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Db, Ix, key, fld, ok, allOk, bind-ok
+from svm.Bytes use rd
+from svm.Contract use Eff, apply, step-ok
+from perc.CoreRefresh use legB, bsp
+from perc.LegSum use legI, SF, SM, sm-ol
+from perc.Showcase.DebtSum use FDI, FDIs, eI, eSlot, lhsOf, fdis-start, fdis-end, fdis-frame
+
+-- slot j of bs is off market M: inactive, or keyed to M
+abbrev pub Off : List ℕ → ℕ → ℕ → Type 0
+Off bs M j = (eqb (rd 1 bs (legB j)) 0 ≡ true) ⊎ (rd 32 bs (legB j + 16) ≡ M)
+
+-- slot j's five leg fields (flag, side, key, raw, entry) read the same
+abbrev pub Sl5 : List ℕ → List ℕ → ℕ → Type 0
+Sl5 a b j = (rd 1 b (legB j) ≡ rd 1 a (legB j)) × (rd 1 b (legB j + 1) ≡ rd 1 a (legB j + 1)) × (rd 32 b (legB j + 16) ≡ rd 32 a (legB j + 16))
+  × (rd 8 b (legB j + 48) ≡ rd 8 a (legB j + 48)) × (rd 8 b (legB j + 56) ≡ rd 8 a (legB j + 56))
+
+abbrev pub SlotM : List ℕ → List ℕ → ℕ → ℕ → Type 0
+SlotM a b M j = Sl5 a b j ⊎ (Off a M j × Off b M j)
+
+pub record OthM (d e : Db) (M : ℕ) : Type 0 where
+  pub own : (k : ℕ) → (e k).owner ≡ (d k).owner
+  pub len : (k : ℕ) → length (e k).bytes ≡ length (d k).bytes
+  pub mg : (k : ℕ) → fld 4 e k 0 ≡ fld 4 d k 0
+  pub mf : (k : ℕ) → length (d k).bytes ≡ 464 → (k ≡ M → ⊥) → e k ≡ d k
+  pub sl : (F : ℕ) → length (d F).bytes ≡ 976 → (j : ℕ) → j < 8 → SlotM (d F).bytes (e F).bytes M j
+
+pub sl5-refl : (a : List ℕ) (j : ℕ) → Sl5 a a j
+sl5-refl a j = (refl, refl, refl, refl, refl)
+
+pub off-fwd : (a b : List ℕ) (M j : ℕ) → Sl5 a b j → Off a M j → Off b M j
+off-fwd a b M j s (inl z) = inl (rw s.0 z)
+off-fwd a b M j s (inr k) = inr (s.2 ∙ k)
+
+pub off-back : (a b : List ℕ) (M j : ℕ) → Sl5 a b j → Off b M j → Off a M j
+off-back a b M j s (inl z) = inl (rw (← s.0) z)
+off-back a b M j s (inr k) = inr (sym s.2 ∙ k)
+
+pub slotm-trans : (a b c : List ℕ) (M j : ℕ) → SlotM a b M j → SlotM b c M j → SlotM a c M j
+slotm-trans a b c M j (inl x) (inl y) = inl (y.0 ∙ x.0, y.1 ∙ x.1, y.2 ∙ x.2, y.3 ∙ x.3, y.4 ∙ x.4)
+slotm-trans a b c M j (inl x) (inr y) = inr (off-back a b M j x y.0, y.1)
+slotm-trans a b c M j (inr x) (inl y) = inr (x.0, off-fwd b c M j y x.1)
+slotm-trans a b c M j (inr x) (inr y) = inr (x.0, y.1)
+
+pub othm-refl : (d : Db) (M : ℕ) → OthM d d M
+othm-refl d M = record { own = λ k. refl ; len = λ k. refl ; mg = λ k. refl ; mf = λ k l n. refl ; sl = λ F l j hj. inl (sl5-refl (d F).bytes j) }
+
+pub othm-trans : (d e f : Db) (M : ℕ) → OthM d e M → OthM e f M → OthM d f M
+othm-trans d e f M x y = record { own = λ k. y.own k ∙ x.own k ; len = λ k. y.len k ∙ x.len k ; mg = λ k. y.mg k ∙ x.mg k
+  ; mf = λ k l n. y.mf k (x.len k ∙ l) n ∙ x.mf k l n
+  ; sl = λ F l j hj. slotm-trans (d F).bytes (e F).bytes (f F).bytes M j (x.sl F l j hj) (y.sl F (x.len F ∙ l) j hj) }
+
+pub othm-eq : (d e : Db) (M : ℕ) → d ≡ e → OthM d e M
+othm-eq d e M p = rw (← p) (othm-refl d M)
+
+-- on a market X ≠ M a SlotM slot holds the same raw·entry and raw terms
+pub slotm-e : (a b : List ℕ) (M X j : ℕ) → eqb X M ≡ false → SlotM a b M j → eSlot b X j ≡ eSlot a X j
+slotm-e a b M X j n (inl s) = unfold eSlot perc.LegSum.slotOn perc.LegSum.sideSel in rw (s.0, s.1, s.2, s.3, s.4) refl
+slotm-e a b M X j n (inr o) = rw (perc.Showcase.DebtSum.eslot-off b M X j n o.1, perc.Showcase.DebtSum.eslot-off a M X j n o.0) refl
+
+pub slotm-v : (a b : List ℕ) (M X s j : ℕ) → eqb X M ≡ false → SlotM a b M j → perc.LegSum.slotV 48 8 b X s j ≡ perc.LegSum.slotV 48 8 a X s j
+slotm-v a b M X s j n (inl x) = unfold perc.LegSum.slotV perc.LegSum.slotOn perc.LegSum.sideSel perc.LegSum.valOf in rw (x.0, x.1, x.2, x.3) refl
+slotm-v a b M X s j n (inr o) = rw (perc.Showcase.DebtSum.svoff b M X s j n o.1, perc.Showcase.DebtSum.svoff a M X s j n o.0) refl
+
+pub othm-ei : (d e : Db) (M : ℕ) → OthM d e M → (X : ℕ) → eqb X M ≡ false → (F : ℕ) → length (d F).bytes ≡ 976
+  → (eI e F X ≡ eI d F X) × (legI 0 e F X ≡ legI 0 d F X) × (legI 1 e F X ≡ legI 1 d F X)
+othm-ei d e M O X n F l =
+  ( perc.Showcase.DebtSum.es-eq (d F).bytes (e F).bytes X 8 (λ j hj. slotm-e (d F).bytes (e F).bytes M X j n (O.sl F l j hj))
+  , perc.LegSum.sumS-eq 48 8 (d F).bytes (e F).bytes X 1 8 (λ j hj. slotm-v (d F).bytes (e F).bytes M X 1 j n (O.sl F l j hj))
+  , perc.LegSum.sumS-eq 48 8 (d F).bytes (e F).bytes X 2 8 (λ j hj. slotm-v (d F).bytes (e F).bytes M X 2 j n (O.sl F l j hj)) )
+
+-- ==== FDI on a market r ≠ M survives
+pub othm-fdi : (core U : ℕ) (d e : Db) (M r : ℕ) → OthM d e M → (r ≡ M → ⊥) → SM core d r → FDI core U d r → FDI core U e r
+othm-fdi core U d e M r O n smr I0 =
+  let nX : eqb r M ≡ false = (eqb-eq-false_iff _ _).1 n in
+  let er : e r ≡ d r = O.mf r (sm-ol core d r smr).1 n in
+  let fr : (o : ℕ) → fld 8 e r o ≡ fld 8 d r o = λ o. svm.Account.fld-bytes 8 d e r o (ap (λ y. y.bytes) er) in
+  let E = λ (k : ℕ) (sk : SF core d k). othm-ei d e M O r nX k (perc.LegSum.sf-ol core d k sk).1 in
+  let F1 = fdis-frame core U d e r 0 0 (perc.LegOps.back-of core d e O.own O.len O.mg) (perc.LegRev.fwd-of core d e O.own O.len O.mg)
+      (λ k sk. (E k sk).0) (λ k sk. (E k sk).1) (λ k sk. (E k sk).2)
+      (unfold lhsOf in rw (fr 192, fr 360, fr 256, fr 264, fr 224, fr 232) refl) (fr 176) (fdis-start core U d r I0) in
+  fdis-end core U e r 0 0 omega F1
+
+-- ==== ONE STAGE (an effect list on d)
+-- the five fields of slot i are missed
+pub sl5-miss : (es : List Eff) (d : Db) (F i : ℕ)
+  → svm.Contract.missesAll es F (legB i) 1 ≡ true → svm.Contract.missesAll es F (legB i + 1) 1 ≡ true
+  → svm.Contract.missesAll es F (legB i + 16) 32 ≡ true → svm.Contract.missesAll es F (legB i + 48) 8 ≡ true
+  → svm.Contract.missesAll es F (legB i + 56) 8 ≡ true → Sl5 (d F).bytes (apply es d F).bytes i
+sl5-miss es d F i a b c x y =
+  let f = λ (o w : ℕ) (m : svm.Contract.missesAll es F o w ≡ true). let z : fld w (apply es d) F o ≡ fld w d F o = svm.Contract.fld-apply-miss es d F o w m in z in
+  (unfold fld in f _ _ a, unfold fld in f _ _ b, unfold fld in f _ _ c, unfold fld in f _ _ x, unfold fld in f _ _ y)
+
+-- a stage confined to F's slot j (and its header), that slot off M before and after
+pub sl-conf : (es : List Eff) (d : Db) (M F j : ℕ) → perc.LegSum.confined es F j ≡ true → j < 8
+  → Off (d F).bytes M j → Off (apply es d F).bytes M j → (i : ℕ) → i < 8 → SlotM (d F).bytes (apply es d F).bytes M i
+sl-conf es d M F j cf j8 o0 o1 i hi = bsp (eqb i j)
+  (λ z. rw ((eqb-eq-true_iff _ _).0 z) (inr (o0, o1)))
+  (λ z. let n = (eqb-eq-false_iff _ _).0 z in let m = λ (c cw : ℕ) (l : c + cw ≤ 104). perc.LegSum.confined-miss es F j i c cw cf hi j8 n l in
+    inl (sl5-miss es d F i (perc.LegSum.zero-off (svm.Contract.missesAll es F) (legB i) (m 0 1 omega)) (m 1 1 omega) (m 16 32 omega) (m 48 8 omega) (m 56 8 omega)))
+
+-- a slot whose flag and key the stage misses stays off M
+pub off-keep : (es : List Eff) (d : Db) (M F j : ℕ) → svm.Contract.missesAll es F (legB j) 1 ≡ true → svm.Contract.missesAll es F (legB j + 16) 32 ≡ true
+  → Off (d F).bytes M j → Off (apply es d F).bytes M j
+off-keep es d M F j a b o =
+  let fa : rd 1 (apply es d F).bytes (legB j) ≡ rd 1 (d F).bytes (legB j) = unfold fld in svm.Contract.fld-apply-miss es d F (legB j) 1 a in
+  let fb : rd 32 (apply es d F).bytes (legB j + 16) ≡ rd 32 (d F).bytes (legB j + 16) = unfold fld in svm.Contract.fld-apply-miss es d F (legB j + 16) 32 b in
+  sel o fa fb
+  where
+    sel : Off (d F).bytes M j → rd 1 (apply es d F).bytes (legB j) ≡ rd 1 (d F).bytes (legB j) → rd 32 (apply es d F).bytes (legB j + 16) ≡ rd 32 (d F).bytes (legB j + 16)
+      → Off (apply es d F).bytes M j
+    sel (inl z) fa fb = inl (rw fa z)
+    sel (inr k) fa fb = inr (fb ∙ k)
+
+-- an untouched account
+pub sl-same : (d e : Db) (F : ℕ) (M : ℕ) → e F ≡ d F → (i : ℕ) → SlotM (d F).bytes (e F).bytes M i
+sl-same d e F M p i = inl (rw p (sl5-refl (d F).bytes i))
+
+-- a stage on the Dex D, the market M and portfolios F, G (G may be F): every other market untouched, F's and G's
+-- slots each SlotM
+pub othm-st : (es : List Eff) (d : Db) (D M F G : ℕ) → perc.LegOps.above4 es ≡ true
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → length (d G).bytes ≡ 976
+  → ((k : ℕ) → eqb k D ≡ false → eqb k M ≡ false → eqb k F ≡ false → eqb k G ≡ false → apply es d k ≡ d k)
+  → ((i : ℕ) → i < 8 → SlotM (d F).bytes (apply es d F).bytes M i) → ((i : ℕ) → i < 8 → SlotM (d G).bytes (apply es d G).bytes M i)
+  → OthM d (apply es d) M
+othm-st es d D M F G a4 lD lM lF lG fr sF sG = record
+  { own = λ k. svm.Contract.apply-owner es d k ; len = λ k. svm.Contract.apply-length es d k
+  ; mg = perc.LegOps.mg-of es d a4
+  ; mf = λ k l n. fr k (perc.LegOps.ne-len d k D 464 136 l lD (λ x. absurd cc)) ((eqb-eq-false_iff _ _).1 n)
+      (perc.LegOps.ne-len d k F 464 976 l lF (λ x. absurd cc)) (perc.LegOps.ne-len d k G 464 976 l lG (λ x. absurd cc))
+  ; sl = λ H l j hj. bsp (eqb H F) (λ z. rw ((eqb-eq-true_iff _ _).0 z) (sF j hj))
+      (λ z. bsp (eqb H G) (λ y. rw ((eqb-eq-true_iff _ _).0 y) (sG j hj))
+        (λ y. sl-same d (apply es d) H M (fr H (perc.LegOps.ne-len d H D 976 136 l lD (λ x. absurd cc)) (perc.LegOps.ne-len d H M 976 464 l lM (λ x. absurd cc)) z y) j)) }
+
+-- ==== THE STAGE KINDS
+pub off-key : (d : Db) (F j M : ℕ) → fld 32 d F (legB j + 16) ≡ M → Off (d F).bytes M j
+off-key d F j M k = inr (unfold fld in k)
+
+-- the settle of F's slot j (keyed to M)
+pub sar-oth : (D M F j slot : ℕ) (v : perc.CoreRefresh.RV) (d : Db) → j < 8
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → Off (d F).bytes M j
+  → OthM d (apply (perc.CoreLiq.sarEffects D M F j slot v) d) M
+sar-oth D M F j slot v d j8 lD lM lF o0 =
+  let es = perc.CoreLiq.sarEffects D M F j slot v in
+  let dF : eqb D F ≡ false = perc.LegOps.ne-len d D F 136 976 lD lF (λ x. absurd cc) in
+  let mF : eqb M F ≡ false = perc.LegOps.ne-len d M F 464 976 lM lF (λ x. absurd cc) in
+  let o1 = off-keep es d M F j (unfold perc.CoreLiq.sarEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dF, mF))
+      (unfold perc.CoreLiq.sarEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (dF, mF)) o0 in
+  let sF = sl-conf es d M F j (perc.LegSum.sar-conf D M F j slot v dF mF) j8 o0 o1 in
+  othm-st es d D M F F (unfold perc.CoreLiq.sarEffects perc.LegOps.above4 in grind_qf j8) lD lM lF lF
+    (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.sarEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf (a, b, c))) sF sF
+
+-- the credit of raw to F's slot j (keyed to M)
+pub credit-oth : (d : Db) (D M F j side rc : ℕ) → j < 8
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → Off (d F).bytes M j
+  → OthM d (apply (perc.CoreLiq.creditEffects d M F j side rc) d) M
+credit-oth d D M F j side rc j8 lD lM lF o0 =
+  let es = perc.CoreLiq.creditEffects d M F j side rc in
+  let mF : eqb M F ≡ false = perc.LegOps.ne-len d M F 464 976 lM lF (λ x. absurd cc) in
+  let fm : eqb F M ≡ false = perc.Showcase.PnlStep.flp mF in
+  let o1 = off-keep es d M F j (unfold perc.CoreLiq.creditEffects svm.Contract.missesAll svm.Contract.misses in
+        bsp (eqb (fld 1 d F (legB j + 1)) 0) (λ t. rw t (grind_qf mF)) (λ t. rw t (grind_qf mF)))
+      (unfold perc.CoreLiq.creditEffects svm.Contract.missesAll svm.Contract.misses in
+        bsp (eqb (fld 1 d F (legB j + 1)) 0) (λ t. rw t (grind_qf mF)) (λ t. rw t (grind_qf mF))) o0 in
+  let sF = sl-conf es d M F j (perc.LegSum.credit-conf d M F j side rc mF) j8 o0 o1 in
+  othm-st es d D M F F (perc.LegOps.credit-a4 d M F j side rc) lD lM lF lF
+    (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.creditEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in
+        bsp (eqb (fld 1 d F (legB j + 1)) 0) (λ t. rw t (grind_qf (b, c))) (λ t. rw t (grind_qf (b, c))))) sF sF
+
+-- the debit of raw from F's slot j (keyed to M)
+pub debit-oth : (d : Db) (D M F j rc : ℕ) → j < 8
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → Off (d F).bytes M j
+  → OthM d (apply (perc.CoreLiq.debitEffects d M F j rc) d) M
+debit-oth d D M F j rc j8 lD lM lF o0 =
+  let es = perc.CoreLiq.debitEffects d M F j rc in
+  let mF : eqb M F ≡ false = perc.LegOps.ne-len d M F 464 976 lM lF (λ x. absurd cc) in
+  let rr = fld 8 d F (legB j + 48) - rc in
+  let o1 = off-keep es d M F j (unfold perc.CoreLiq.debitEffects svm.Contract.missesAll svm.Contract.misses in
+        bsp (eqb rr 0) (λ t. rw t (grind_qf mF)) (λ t. rw t (grind_qf mF)))
+      (unfold perc.CoreLiq.debitEffects svm.Contract.missesAll svm.Contract.misses in
+        bsp (eqb rr 0) (λ t. rw t (grind_qf mF)) (λ t. rw t (grind_qf mF))) o0 in
+  let sF = sl-conf es d M F j (perc.LegSum.debit-conf d M F j rc mF) j8 o0 o1 in
+  othm-st es d D M F F (perc.LegOps.debit-a4 d M F j rc) lD lM lF lF
+    (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.debitEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in
+        bsp (eqb rr 0) (λ t. rw t (grind_qf (b, c))) (λ t. rw t (grind_qf (b, c))))) sF sF
+
+-- the sync of F's slot j (keyed to M)
+pub sync-oth : (d : Db) (D M F j slot : ℕ) → j < 8
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → Off (d F).bytes M j
+  → OthM d (apply (perc.CoreLiq.syncEffects d M F j slot) d) M
+sync-oth d D M F j slot j8 lD lM lF o0 =
+  let es = perc.CoreLiq.syncEffects d M F j slot in
+  let o1 = off-keep es d M F j (unfold perc.CoreLiq.syncEffects svm.Contract.missesAll svm.Contract.misses in grind_qf j8)
+      (unfold perc.CoreLiq.syncEffects svm.Contract.missesAll svm.Contract.misses in grind_qf j8) o0 in
+  let sF = sl-conf es d M F j (perc.LegSum.sync-conf d M F j slot) j8 o0 o1 in
+  othm-st es d D M F F (unfold perc.CoreLiq.syncEffects perc.LegOps.above4 in grind_qf j8) lD lM lF lF
+    (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.syncEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf c)) sF sF
+
+-- the free of F's slot j: inactive after
+pub free-oth : (d e : Db) (D M F j : ℕ) → j < 8
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → Off (d F).bytes M j
+  → perc.CoreLiq.freeStep F j d ≡ ok e → OthM d e M
+unfolding perc.CoreLiq.freeStep
+free-oth d e D M F j j8 lD lM lF o0 h = bsp (not (eqb (fld 1 d F (legB j)) 0) && eqb (fld 1 d F (legB j + 1)) 0 && eqb (fld 8 d F (legB j + 48)) 0
+        && eqb (fld 8 d F (legB j + 64)) 0 && eqb (fld 8 d F (legB j + 96)) 0)
+  (λ z. let es = perc.CoreRefresh.zeroLeg F (legB j) in
+    let q = step-ok [] es d e (rw z at h) in
+    let zr = perc.LockSum.zero-reads d F j j8 lF in
+    let o1 : Off (apply es d F).bytes M j = inl (let a : rd 1 (apply es d F).bytes (legB j) ≡ 0 = unfold fld in zr.0 in rw a refl) in
+    let sF = sl-conf es d M F j (perc.LegSum.zero-conf F j) j8 o0 o1 in
+    rw (← q.1) (othm-st es d D M F F (unfold perc.CoreRefresh.zeroLeg perc.LegOps.above4 in grind_qf j8) lD lM lF lF
+      (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreRefresh.zeroLeg svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf c)) sF sF))
+  (λ z. othm-eq d e M (perc.CoreLiqPost.ok-inj d e (rw z at h)))
+
+-- a stage writing only header fields of F and G (and the Dex / market M)
+pub hdr-oth : (es : List Eff) (d : Db) (D M F G : ℕ) → perc.LegOps.above4 es ≡ true
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976 → length (d G).bytes ≡ 976
+  → ((k : ℕ) → eqb k D ≡ false → eqb k M ≡ false → eqb k F ≡ false → eqb k G ≡ false → apply es d k ≡ d k)
+  → ((c cw : ℕ) → 144 ≤ c → svm.Contract.missesAll es F c cw ≡ true) → ((c cw : ℕ) → 144 ≤ c → svm.Contract.missesAll es G c cw ≡ true)
+  → OthM d (apply es d) M
+hdr-oth es d D M F G a4 lD lM lF lG fr mF mG = othm-st es d D M F G a4 lD lM lF lG fr (s F mF) (s G mG)
+  where
+    s : (H : ℕ) → ((c cw : ℕ) → 144 ≤ c → svm.Contract.missesAll es H c cw ≡ true) → (i : ℕ) → i < 8 → SlotM (d H).bytes (apply es d H).bytes M i
+    s H ms i hi = inl (sl5-miss es d H i (ms _ 1 omega) (ms _ 1 omega) (ms _ 32 omega) (ms _ 8 omega) (ms _ 8 omega))
+
+-- ==== CHAINING
+pub off-of : (d e : Db) (M F j : ℕ) → OthM d e M → length (d F).bytes ≡ 976 → j < 8 → Off (d F).bytes M j → Off (e F).bytes M j
+off-of d e M F j O l hj o = sel (O.sl F l j hj)
+  where
+    sel : SlotM (d F).bytes (e F).bytes M j → Off (e F).bytes M j
+    sel (inl x) = off-fwd (d F).bytes (e F).bytes M j x o
+    sel (inr x) = x.1
+
+-- one more stage, given as an effect list run on e (the stage's result named f)
+pub snoc : (d e f : Db) (M : ℕ) (es : List Eff) → OthM d e M → apply es e ≡ f → OthM e (apply es e) M → OthM d f M
+snoc d e f M es x q y = othm-trans d e f M x (rw (← q) y)
+
+-- the spread: capital (header) of the two parties
+pub spread-oth : (d : Db) (D M A B qty exec : ℕ)
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d A).bytes ≡ 976 → length (d B).bytes ≡ 976
+  → OthM d (apply (perc.CoreTrade.spreadEffects d M A B qty exec) d) M
+spread-oth d D M A B qty exec lD lM lA lB =
+  let es = perc.CoreTrade.spreadEffects d M A B qty exec in
+  hdr-oth es d D M A B (unfold perc.CoreTrade.spreadEffects perc.LegOps.above4 in
+      bsp (perc.CoreTrade.spreadOn d M qty exec) (λ t. rw t refl) (λ t. rw t refl)) lD lM lA lB
+    (λ k x y z w. svm.Contract.apply-frame es d k (unfold perc.CoreTrade.spreadEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in
+      bsp (perc.CoreTrade.spreadOn d M qty exec) (λ t. rw t (bsp (ltb (fld 8 d M 80) exec) (λ u. rw u (grind_qf (z, w))) (λ u. rw u (grind_qf (z, w))))) (λ t. rw t refl)))
+    (λ c cw hc. unfold perc.CoreTrade.spreadEffects svm.Contract.missesAll svm.Contract.misses in
+      bsp (perc.CoreTrade.spreadOn d M qty exec) (λ t. rw t (bsp (ltb (fld 8 d M 80) exec) (λ u. rw u (grind_qf hc)) (λ u. rw u (grind_qf hc)))) (λ t. rw t refl))
+    (λ c cw hc. unfold perc.CoreTrade.spreadEffects svm.Contract.missesAll svm.Contract.misses in
+      bsp (perc.CoreTrade.spreadOn d M qty exec) (λ t. rw t (bsp (ltb (fld 8 d M 80) exec) (λ u. rw u (grind_qf hc)) (λ u. rw u (grind_qf hc)))) (λ t. rw t refl))
+
+-- an alloc of L's leg on M: the found slot is untouched; a fresh slot is inactive before and keyed to M after
+pub alloc-oth : (d : Db) (D M L mid : ℕ) → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d L).bytes ≡ 976
+  → allOk (perc.CoreLiq.allocChecks d L M mid) ≡ true → M < perc.Showcase.PnlStep.K256
+  → OthM d (apply (perc.CoreLiq.allocEffects d L M mid) d) M
+alloc-oth d D M L mid lD lM lL ac kb =
+  let on = perc.LegOpen.on-act _ L _ M (perc.Showcase.PnlStep.alloc-on d L M mid lL ac kb) in
+  unfold perc.CoreLiq.allocEffects in bsp (ltb (perc.CoreRefresh.findLeg d L mid) 8)
+  (λ e. rw e (othm-eq d (apply [] d) M (sym (svm.Contract.apply-nil d))))
+  (λ e. let j = perc.CoreLiq.findEmpty d L in
+    let j8 : j < 8 = (ltb-eq-true_iff _ _).0 (unfold perc.CoreLiq.allocChecks allOk in grind_qf (rw e at ac)) in
+    let es = perc.Showcase.PnlStep.allocL L M mid j in
+    let k1 : fld 32 (apply es d) L (legB j + 16) ≡ M = unfold perc.CoreLiq.allocEffects perc.CoreLiq.slotOf in rw e at on.1 in
+    let o1 : Off (apply es d L).bytes M j = off-key (apply es d) L j M k1 in
+    let o0 : Off (d L).bytes M j = inl (unfold fld in perc.LegOps.findEmpty-hit d L j8) in
+    let sL = sl-conf es d M L j (perc.LegOps.allocL-conf L M mid j) j8 o0 o1 in
+    rw e (othm-st es d D M L L (unfold perc.Showcase.PnlStep.allocL perc.LegOps.above4 in grind_qf j8) lD lM lL lL
+      (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.Showcase.PnlStep.allocL svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf c)) sL sL))
+
+-- a trade fee of F (capital), the Dex totals and the market's rewards
+pub tfee-oth : (d e : Db) (D M F fee : ℕ) → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976
+  → perc.CoreTrade.feeStep D M F fee d ≡ ok e → OthM d e M
+unfolding perc.CoreTrade.feeStep
+tfee-oth d e D M F fee lD lM lF h = bsp (eqb fee 0)
+  (λ z. othm-eq d e M (perc.CoreLiqPost.ok-inj d e (rw z at h)))
+  (λ z. let es = perc.CoreTrade.feeEffects d D M F fee in
+    let q = step-ok _ es d e (rw z at h) in
+    let dF : eqb D F ≡ false = perc.LegOps.ne-len d D F 136 976 lD lF (λ x. absurd cc) in
+    let mF : eqb M F ≡ false = perc.LegOps.ne-len d M F 464 976 lM lF (λ x. absurd cc) in
+    let ms : (c cw : ℕ) → 144 ≤ c → svm.Contract.missesAll es F c cw ≡ true
+      = λ c cw hc. unfold perc.CoreTrade.feeEffects svm.Contract.missesAll svm.Contract.misses in grind_qf (hc, dF, mF) in
+    rw (← q.1) (hdr-oth es d D M F F (unfold perc.CoreTrade.feeEffects perc.LegOps.above4 in refl) lD lM lF lF
+      (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreTrade.feeEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf (a, b, c))) ms ms))
+
+-- the slot an alloc picks is off M before it: L's leg on M, or an empty slot
+pub alloc-off0 : (d : Db) (L M mid : ℕ) → allOk (perc.CoreLiq.allocChecks d L M mid) ≡ true → Off (d L).bytes M (perc.CoreLiq.slotOf d L mid)
+alloc-off0 d L M mid ac = unfold perc.CoreLiq.slotOf in bsp (ltb (perc.CoreRefresh.findLeg d L mid) 8)
+  (λ e. let k : eqb (fld 32 d L (legB (perc.CoreRefresh.findLeg d L mid) + 16)) M ≡ true = unfold perc.CoreLiq.allocChecks allOk in grind_qf (rw e at ac) in
+    rw e (off-key d L _ M ((eqb-eq-true_iff _ _).0 k)))
+  (λ e. let j8 : perc.CoreLiq.findEmpty d L < 8 = (ltb-eq-true_iff _ _).0 (unfold perc.CoreLiq.allocChecks allOk in grind_qf (rw e at ac)) in
+    rw e (inl (unfold fld in perc.LegOps.findEmpty-hit d L j8)))
+
+-- a spread step (its two parties' capital)
+pub spread-step-oth : (d e : Db) (D M A B qty exec : ℕ) (clamp : Bool)
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d A).bytes ≡ 976 → length (d B).bytes ≡ 976
+  → perc.CoreTrade.spreadStep M A B qty exec clamp d ≡ ok e → OthM d e M
+spread-step-oth d e D M A B qty exec clamp lD lM lA lB h =
+  let q = step-ok (perc.CoreTrade.spreadChecks d M A B qty exec clamp) (perc.CoreTrade.spreadEffects d M A B qty exec) d e (unfold perc.CoreTrade.spreadStep in h) in
+  rw (← q.1) (spread-oth d D M A B qty exec lD lM lA lB)
+
+-- a write of market fields only
+pub mkt-oth : (es : List Eff) (d : Db) (D M F : ℕ) → perc.LegOps.above4 es ≡ true
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976
+  → ((k : ℕ) → eqb k M ≡ false → apply es d k ≡ d k) → OthM d (apply es d) M
+mkt-oth es d D M F a4 lD lM lF fr =
+  let mF : eqb F M ≡ false = perc.LegOps.ne-len d F M 976 464 lF lM (λ x. absurd cc) in
+  let s = λ (i : ℕ) (hi : i < 8). sl-same d (apply es d) F M (fr F mF) i in
+  othm-st es d D M F F a4 lD lM lF lF (λ k x y z w. fr k y) s s
+
+-- an optional single market write
+pub opt-oth : (x : Bool) (d : Db) (D M F o v : ℕ) → 4 ≤ o
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d F).bytes ≡ 976
+  → OthM d (apply (cond x [] [ svm.Contract.wfield 8 M o v ]) d) M
+opt-oth true d D M F o v ho lD lM lF = othm-eq d (apply [] d) M (sym (svm.Contract.apply-nil d))
+opt-oth false d D M F o v ho lD lM lF = mkt-oth [ svm.Contract.wfield 8 M o v ] d D M F (unfold perc.LegOps.above4 in grind_qf ho) lD lM lF
+  (λ k n. svm.Contract.apply-frame _ d k (unfold svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf n))
+
+-- a spread step whose order of parties hangs on a flag
+pub spread-cond-oth : (x : Bool) (d e : Db) (D M A B qty exec : ℕ) (clamp : Bool)
+  → length (d D).bytes ≡ 136 → length (d M).bytes ≡ 464 → length (d A).bytes ≡ 976 → length (d B).bytes ≡ 976
+  → cond x (perc.CoreTrade.spreadStep M B A qty exec clamp d) (perc.CoreTrade.spreadStep M A B qty exec clamp d) ≡ ok e → OthM d e M
+spread-cond-oth true d e D M A B qty exec clamp lD lM lA lB h = spread-step-oth d e D M B A qty exec clamp lD lM lB lA h
+spread-cond-oth false d e D M A B qty exec clamp lD lM lA lB h = spread-step-oth d e D M A B qty exec clamp lD lM lA lB h
+
+-- the ADL stage (market fields only)
+pub adl-oth : (ix : Ix) (side rc : ℕ) (d e : Db) (D F : ℕ) → length (d D).bytes ≡ 136 → length (d (key ix 1)).bytes ≡ 464 → length (d F).bytes ≡ 976
+  → perc.CoreLiq.adlStage ix side rc d ≡ ok e → OthM d e (key ix 1)
+adl-oth ix side rc d e D F lD lM lF h =
+  let es = (perc.CoreLiq.adlV ix side rc d).1 in
+  let q = step-ok (perc.CoreLiq.adlV ix side rc d).0 es d e (unfold perc.CoreLiq.adlStage in h) in
+  rw (← q.1) (mkt-oth es d D (key ix 1) F (unfold perc.CoreLiq.adlV perc.CoreLiq.closeWD perc.CoreLiq.oiO perc.CoreLiq.rawO perc.CoreLiq.adlO perc.LegOps.above4 in grind)
+    lD lM lF (λ k n. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.adlV perc.CoreLiq.closeWD svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind n)))
+
+-- the liquidation fee: the victim's capital, its slot-j lock and its total lock, and the Dex totals
+pub liqfee-oth : (ix : Ix) (j : ℕ) (d : Db) (f : perc.CoreLiq.FeeV) → j < 8
+  → length (d (key ix 0)).bytes ≡ 136 → length (d (key ix 1)).bytes ≡ 464 → length (d (key ix 2)).bytes ≡ 976 → Off (d (key ix 2)).bytes (key ix 1) j
+  → OthM d (apply (perc.CoreLiq.feeEffects ix j d f) d) (key ix 1)
+liqfee-oth ix j d f j8 lD lM lF o0 =
+  let D = key ix 0 in let M = key ix 1 in let F = key ix 2 in
+  let es = perc.CoreLiq.feeEffects ix j d f in
+  let dF : eqb D F ≡ false = perc.LegOps.ne-len d D F 136 976 lD lF (λ x. absurd cc) in
+  let o1 = off-keep es d M F j (unfold perc.CoreLiq.feeEffects svm.Contract.missesAll svm.Contract.misses in grind_qf dF)
+      (unfold perc.CoreLiq.feeEffects svm.Contract.missesAll svm.Contract.misses in grind_qf dF) o0 in
+  let cf : perc.LegSum.confined es F j ≡ true = unfold perc.CoreLiq.feeEffects perc.LegSum.confined in grind_qf (j8, dF) in
+  let sF = sl-conf es d M F j cf j8 o0 o1 in
+  othm-st es d D M F F (unfold perc.CoreLiq.feeEffects perc.LegOps.above4 in grind_qf j8) lD lM lF lF
+    (λ k a b c x. svm.Contract.apply-frame es d k (unfold perc.CoreLiq.feeEffects svm.Contract.foot svm.Contract.effKey svm.Account.mem in grind_qf (a, c))) sF sF
+
+-- the takeover into the liquidator's portfolio L: its alloc, settle, credit and sync on its leg on M
+pub take-oth : (ix : Ix) (sf side rc : ℕ) (d e : Db) → length (d (key ix 0)).bytes ≡ 136 → length (d (key ix 1)).bytes ≡ 464
+  → key ix 1 < perc.Showcase.PnlStep.K256 → perc.CoreLiq.takeover ix sf side rc d ≡ ok e → OthM d e (key ix 1)
+unfolding perc.CoreLiq.takeover
+take-oth ix sf side rc d e lD lM kb h =
+  let D = key ix 0 in let M = key ix 1 in let L = key ix 7 in let mid = fld 8 d M 8 in let k = perc.CoreLiq.slotOf d L mid in
+  let b1 = bind-ok _ _ e h in
+  let q1 = step-ok _ _ d b1.0 b1.1 in
+  let a1 : (allOk (perc.CoreLiq.takeHead ix sf side d) && allOk (perc.CoreLiq.allocChecks d L M mid)) ≡ true = rw (svm.Contract.allOk-append _ _) at q1.0 in
+  let ac1 : allOk (perc.CoreLiq.allocChecks d L M mid) ≡ true = grind_qf a1 in
+  let TK = perc.LegLiq.take-kinds ix sf side d (grind_qf a1) in
+  let lL = TK.1 in
+  let k8 : k < 8 = perc.CoreTradePost.alloc-k8 d L M mid ac1 in
+  let d1 = b1.0 in
+  let O1 = snoc d d d1 M _ (othm-refl d M) q1.1 (alloc-oth d D M L mid lD lM lL ac1 kb) in
+  let oL = λ (x : Db) (O : OthM d x M). off-of d x M L k O lL k8 (alloc-off0 d L M mid ac1) in
+  let Lg = λ (x : Db) (O : OthM d x M) (kk n : ℕ) (l : native.List.length (d kk).bytes ≡ n). let z : native.List.length (x kk).bytes ≡ n = O.len kk ∙ l in z in
+  let u = perc.CoreRefresh.refreshVG false d1 D M L k ix.slot in
+  let b2 = bind-ok _ _ e b1.2 in
+  let q2 = step-ok _ _ d1 b2.0 b2.1 in
+  let d2 = b2.0 in
+  let O2 = snoc d d1 d2 M _ O1 q2.1 (sar-oth D M L k ix.slot u d1 k8 (Lg d1 O1 D 136 lD) (Lg d1 O1 M 464 lM) (Lg d1 O1 L 976 lL) (oL d1 O1)) in
+  let b3 = bind-ok _ _ e b2.2 in
+  let q3 = step-ok _ _ d2 b3.0 b3.1 in
+  let d3 = b3.0 in
+  let O3 = snoc d d2 d3 M _ O2 q3.1 (credit-oth d2 D M L k side rc k8 (Lg d2 O2 D 136 lD) (Lg d2 O2 M 464 lM) (Lg d2 O2 L 976 lL) (oL d2 O2)) in
+  let b4 = bind-ok (perc.CoreLiq.syncStep M L k ix.slot d3) _ e b3.2 in
+  let q4 = step-ok (perc.CoreLiq.syncChecks d3 M L k) (perc.CoreLiq.syncEffects d3 M L k ix.slot) d3 b4.0 (unfold perc.CoreLiq.syncStep in b4.1) in
+  let d4 = b4.0 in
+  let O4 = snoc d d3 d4 M _ O3 q4.1 (sync-oth d3 D M L k ix.slot k8 (Lg d3 O3 D 136 lD) (Lg d3 O3 M 464 lM) (Lg d3 O3 L 976 lL) (oL d3 O3)) in
+  othm-trans d d4 e M O4 (othm-eq d4 e M (sym (svm.Contract.apply-nil d4) ∙ (step-ok _ [] d4 e b4.2).1))

@@ -50,6 +50,7 @@ pub record SP (prog : ℕ) (db post : Db) (D M F : ℕ) : Type 0 where
       (fld 4 p D 0 ≡ fld 4 db D 0) × (fld 32 p D 8 ≡ fld 32 db D 8) × (fld 32 p D 40 ≡ fld 32 db D 40) × (fld 8 p D 88 + dv ≡ fld 8 db D 88)
     × (fld 4 p M 0 ≡ fld 4 db M 0) × (fld 32 p M 16 ≡ fld 32 db M 16) × (fld 32 p M 368 ≡ fld 32 db M 368) × (fld 32 p M 408 ≡ fld 32 db M 408)
     × (fld 4 p F 0 ≡ fld 4 db F 0) × (fld 32 p F 24 ≡ fld 32 db F 24) × (fld 32 p F 56 ≡ fld 32 db F 56) × (fld 32 p F 112 ≡ fld 32 db F 112)
+    × (fld 2 p M 6 ≡ fld 2 db M 6) × (fld 8 p M 128 ≡ fld 8 db M 128) × (fld 8 p M 136 ≡ fld 8 db M 136) × (fld 8 p M 296 ≡ fld 8 db M 296)
   pub sum5 : fld 8 post D 96 + fld 8 post D 104 + fld 8 post D 112 + fld 8 post D 120 + fld 8 post D 128 + dv
     ≡ fld 8 db D 96 + fld 8 db D 104 + fld 8 db D 112 + fld 8 db D 120 + fld 8 db D 128
   pub dnC : ℕ
@@ -102,7 +103,7 @@ pub opost-refresh : (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 10 → perc.C
 opost-refresh ix db post op h =
   let R = perc.CoreRefresh.refresh-post ix db post h in let K = R.keep in
   record { sp = record { kd = kinds-dmp ix db R.dmp ; frame = R.frame ; own = R.own ; len = R.len ; lam = R.lam ; dv = 0
-      ; keep = (K.0, K.1, K.2, omega K.3, K.6, K.7, K.8, K.10, K.11, K.12, K.13, K.14)
+      ; keep = (K.0, K.1, K.2, omega K.3, K.6, K.7, K.8, K.10, K.11, K.12, K.13, K.14, R.cfg.0, R.cfg.1, R.cfg.2, R.cfg.3)
       ; sum5 = omega (R.sumCIR, K.4, K.5)
       ; dnC = R.capDeb ; upC = R.amt ; capF = omega R.capF ; capD = R.capD ; capLe = omega R.capLe
       ; insI = R.insI ; bufB = omega (K.5, K.9) ; oiR = R.oiR ; pn = perc.Showcase.PnlOps.pnl-refreshOp ix db post h ; cb = perc.Showcase.Charge.cb-refreshOp ix db post h }
@@ -113,7 +114,7 @@ pub opost-claim : (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 17 → perc.Cor
 opost-claim ix db post op h =
   let C = perc.CoreClaim.claim-post-all ix db post h in let K = C.keep in
   record { sp = record { kd = kinds-dmp ix db C.dmp ; frame = C.frame ; own = C.own ; len = C.len ; lam = C.lam ; dv = 0
-      ; keep = (K.0, K.1, K.2, omega K.3, K.4, K.5, K.6, K.7, K.8, K.9, K.10, K.12)
+      ; keep = (K.0, K.1, K.2, omega K.3, K.4, K.5, K.6, K.7, K.8, K.9, K.10, K.12, C.cfg.0, C.cfg.1, C.cfg.2, C.cfg.3)
       ; sum5 = omega C.sum5
       ; dnC = 0 ; upC = C.pay ; capF = omega (C.capF, K.11) ; capD = omega C.capD ; capLe = omega
       ; insI = C.insI ; bufB = C.bufB ; oiR = C.oiR ; pn = perc.Showcase.PnlOps.pnl-claimOp ix db post h ; cb = perc.Showcase.Charge.cb-claimOp ix db post h }

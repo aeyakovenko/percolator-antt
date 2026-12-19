@@ -98,18 +98,6 @@ legV-quiet es d F lo w M s o = sumS-eq lo w (d F).bytes (svm.Contract.apply es d
 pub apart : (i j : ℕ) → (i ≡ j → ⊥) → (i + 1 ≤ j) ⊎ (j + 1 ≤ i)
 apart i j n = bsp (ltb i j) (λ z. inl (omega ((native.Bool.ltb-eq-true_iff _ _).0 z))) (λ z. inr (omega ((native.Bool.ltb-eq-false_iff _ _).0 z, n)))
 
-pub debit-osm : (d : svm.Account.Db) (M F j rc lo w : ℕ) → lo + w ≤ 104 → eqb M F ≡ false → OtherSlotsMissed (perc.CoreLiq.debitEffects d M F j rc) F lo w j
-unfolding perc.CoreLiq.debitEffects svm.Contract.missesAll svm.Contract.misses
-debit-osm d M F j rc lo w ll mf i hi ni = go (apart i j ni)
-  where
-    go : (i + 1 ≤ j) ⊎ (j + 1 ≤ i)
-      → (svm.Contract.missesAll (perc.CoreLiq.debitEffects d M F j rc) F (legB i) 1 ≡ true) × (svm.Contract.missesAll (perc.CoreLiq.debitEffects d M F j rc) F (legB i + 1) 1 ≡ true)
-      × (svm.Contract.missesAll (perc.CoreLiq.debitEffects d M F j rc) F (legB i + 16) 32 ≡ true) × (svm.Contract.missesAll (perc.CoreLiq.debitEffects d M F j rc) F (legB i + lo) w ≡ true)
-    go (inl a) = bsp (eqb (svm.Account.fld 8 d F (legB j + 48) - rc) 0)
-      (λ z. rw z (unfold svm.Contract.missesAll svm.Contract.misses in grind_qf (a, ll, mf))) (λ z. rw z (unfold svm.Contract.missesAll svm.Contract.misses in grind_qf (a, ll, mf)))
-    go (inr a) = bsp (eqb (svm.Account.fld 8 d F (legB j + 48) - rc) 0)
-      (λ z. rw z (unfold svm.Contract.missesAll svm.Contract.misses in grind_qf (a, ll, mf))) (λ z. rw z (unfold svm.Contract.missesAll svm.Contract.misses in grind_qf (a, ll, mf)))
-
 -- ---- THE INSTANCES: what is summed over the open legs (field, width, side selector) and the market total
 -- that bounds it: 0 raw basis long (+48, 8, long) ≤ rawBasisLong (224); 1 raw basis short ≤ rawBasisShort
 -- (232); 2 the open legs (each counted 1, any open side) ≤ activeLegs (288). (posPnl ≤ totalPosPnl is
@@ -185,17 +173,6 @@ legd-slot i es d F M j h o k =
     ; own = legV-step es d F (iLo i) (iW i) M (iSide i) j h o
     ; oth = λ M2 n. let s = legV-step es d F (iLo i) (iW i) M2 (iSide i) j h o in
         omega (s, slot-other (iLo i) (iW i) (d F).bytes M M2 (iSide i) j n k.0, slot-other (iLo i) (iW i) (e F).bytes M M2 (iSide i) j n k.1)
-    ; mUp = svm.Account.fld 8 e M (iTot i) ; mDn = svm.Account.fld 8 d M (iTot i) ; mkt = omega }
-
--- a step that misses every slot's counted fields of F: no leg delta; the market's total from before to after
-pub legd-quiet : (i : ℕ) (es : List svm.Contract.Eff) (d : svm.Account.Db) (F M : ℕ)
-  → ((j : ℕ) → j < 8 → (svm.Contract.missesAll es F (legB j) 1 ≡ true) × (svm.Contract.missesAll es F (legB j + 1) 1 ≡ true)
-      × (svm.Contract.missesAll es F (legB j + 16) 32 ≡ true) × (svm.Contract.missesAll es F (legB j + iLo i) (iW i) ≡ true))
-  → LegD i d (svm.Contract.apply es d) M F
-legd-quiet i es d F M o =
-  let e = svm.Contract.apply es d in
-  record { up = 0 ; dn = 0 ; own = omega (legV-quiet es d F (iLo i) (iW i) M (iSide i) o)
-    ; oth = λ M2 n. legV-quiet es d F (iLo i) (iW i) M2 (iSide i) o
     ; mUp = svm.Account.fld 8 e M (iTot i) ; mDn = svm.Account.fld 8 d M (iTot i) ; mkt = omega }
 
 -- ---- SLOT-CONFINED STEPS: every write to F is in its header (below 144) or inside slot j
@@ -327,14 +304,6 @@ slack-start core i db inv M sm S nd cp = omega (inv M sm S nd cp)
 pub slack-end : (core i : ℕ) (db : svm.Account.Db) (σ π : ℕ → ℕ) → ((M : ℕ) → σ M ≤ π M) → LegInvS core i db σ π → LegInv core i db
 slack-end core i db σ π net inv M sm S nd cp = omega (inv M sm S nd cp, net M)
 
--- a step that moves no leg sum and no market total (a transfer between portfolios' capital)
-pub step-still : (core i : ℕ) (db post : svm.Account.Db) (σ π : ℕ → ℕ) → Back core db post
-  → ((k M2 : ℕ) → legI i post k M2 ≡ legI i db k M2) → ((M2 : ℕ) → svm.Account.fld 8 post M2 (iTot i) ≡ svm.Account.fld 8 db M2 (iTot i))
-  → LegInvS core i db σ π → LegInvS core i post σ π
-step-still core i db post σ π bk fr mfr inv M2 s2 S nd cp =
-  let fS = svm.Trace.sumv-frame (λ d F. legI i d F M2) db post S (λ k mk. fr k M2) in
-  rw (fS, mfr M2) (inv M2 (bk M2 true s2) S nd (λ k m. bk k false (cp k m)))
-
 -- ---- AN OP AS A WHOLE on market M and portfolios A, B (A ≠ B): every other Core portfolio's sums and every
 -- other Core market's total unchanged, A's and B's sums on other markets unchanged, owners and sizes
 -- unchanged. If the op nets out on M, `LegInv` is kept.
@@ -417,9 +386,6 @@ op2-keeps core i db post M A B o lM bk sA sB inv =
     fr2 k M2 nb (inl x) oc lc = rw x.0 refl
     fr2 k M2 nb (inr (inl x)) oc lc = absurd (let z : 976 ≡ 464 = sym lc ∙ ap (λ y. native.List.length (db y).bytes) x.1 ∙ lM in cc)
     fr2 k M2 nb (inr (inr x)) oc lc = rw x.0 (o.frP k M2 x.1 nb oc lc)
-
-pub sel-raw : (s : ℕ) → (s ≡ 1) ⊎ (s ≡ 2) → eqb 8 1 ≡ false
-sel-raw s x = refl
 
 -- ---- AN OP ON ONE PORTFOLIO F and market M (a liquidation's ADL / wind-down close, a dead-leg clear)
 pub record Op1 (core i : ℕ) (db post : svm.Account.Db) (M F : ℕ) : Type 0 where

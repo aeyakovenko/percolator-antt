@@ -78,3 +78,43 @@ nv-sum = let c = perc.Showcase.CounterSum.counter-sum-trace perc.NonVacuity.I4 p
 pub nv-exhausted : (mn 10 3 ≡ 3) × (10 - mn 10 3 ≡ 7) × (mn 10 3 ≡ 10 → ⊥)
 unfolding mn
 nv-exhausted = (refl, refl, λ e. absurd cc)
+
+-- ---- op 13 THROUGH THE WORLD'S DISPATCH: the ClearFx "WdBankrupt" dead-leg clear (its fixture checked against the
+-- independent Python port, tools/gen_clear.py) is one world step; its settle's genuine shortfall is 50000 against a
+-- buffer of 1000000, so the history's charge of market 11 is 50000 (an op-13 summand of reachChg) and
+-- counter-sum-trace gives cumBadDebtPaid 0 → 50000; the op adds 0 to the fronted-debt allowance (clD: the buffer
+-- covered the shortfall, nothing saturated)
+abbrev pub postC : svm.Account.Db
+postC = perc.NonVacuity.fromOk ((perc.Global.world perc.NonVacuity.I4 perc.NonVacuity.P4).run 102 perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt)
+
+pub C-clear : perc.CoreClear.clearDeadLeg perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt ≡ svm.Account.ok postC
+unfolding perc.ClearFx.K perc.Global.world perc.Global.coreRun perc.CoreAll.ownRun perc.NonVacuity.fromOk
+C-clear = refl
+
+pub C-run : (perc.Global.world perc.NonVacuity.I4 perc.NonVacuity.P4).run 102 perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt ≡ svm.Account.ok postC
+unfolding perc.ClearFx.K perc.Global.world perc.Global.coreRun perc.CoreAll.ownRun perc.NonVacuity.fromOk
+C-run = refl
+
+pub C-frame : svm.Trace.Frame perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt postC
+unfolding svm.Bytes.rd svm.Bytes.byte
+C-frame k w = perc.CoreClearPost.clear-frame perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt postC
+  (perc.CoreClearPost.clear-post perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt postC refl C-clear) k w
+
+abbrev pub stC : svm.Trace.St
+stC = record { db = perc.ClearFx.dbWdBankrupt ; slot = 500 }
+
+abbrev pub stC1 : svm.Trace.St
+stC1 = record { db = svm.Account.commit (std.List.◌++◌ perc.ClearFx.ixWdBankrupt.writable []) perc.ClearFx.dbWdBankrupt postC ; slot = 500 }
+
+pub C-step : svm.Trace.Step (perc.Global.world perc.NonVacuity.I4 perc.NonVacuity.P4) stC stC1
+C-step = svm.Trace.step omega (svm.Trace.tours perc.ClearFx.ixWdBankrupt _ refl (unfold perc.Global.world svm.Account.mem in refl)
+  (unfold perc.Global.world svm.Trace.signersOk in refl) C-run C-frame svm.Trace.tnil)
+
+pub C-reach : svm.Trace.Reach (perc.Global.world perc.NonVacuity.I4 perc.NonVacuity.P4) stC stC1
+C-reach = svm.Trace.next svm.Trace.here C-step
+
+pub nv-clear-hist : (perc.Showcase.Charge.sfOf perc.ClearFx.dbWdBankrupt 10 11 12 0 ≡ 50000) × (fld 8 perc.ClearFx.dbWdBankrupt 11 400 ≡ 1000000)
+  × (perc.Showcase.CounterSum.reachChg C-reach 102 11 ≡ 50000) × (perc.Showcase.DebtLiq.clD perc.ClearFx.ixWdBankrupt perc.ClearFx.dbWdBankrupt ≡ 0)
+unfolding perc.ClearFx.K perc.Showcase.CounterSum.reachChg perc.Showcase.CounterSum.stepChg perc.Showcase.CounterSum.txChg perc.Showcase.CounterSum.ixChg perc.CoreRefresh.settleVG perc.CoreLiq.jOf C-reach C-step perc.Showcase.DebtLiq.clD
+nv-clear-hist = (refl, refl, refl, refl)
+

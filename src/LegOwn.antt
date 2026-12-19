@@ -239,21 +239,6 @@ claim-same i ri ix db post h =
       (claim-lk ix.prog D M F j db j8 P.lF P.lD P.lM P.df P.mf))
     (same-eq ix.prog i _ post q.1)
 
--- ---- OP 14: one status byte (offset 4)
-pub wind-same : (i : ℕ) → RawI i → (ix : Ix) (db post : Db) → perc.CoreLife.windDown ix db ≡ ok post → Same ix.prog i db post
-unfolding perc.CoreLife.windDown
-wind-same i ri ix db post h =
-  let es = [ wfield 1 (key ix 0) 4 1 ] in
-  let q = step-ok _ es db post h in
-  same-trans ix.prog i db (apply es db) post
-    (same-step' ix.prog i es db (unfold above4 in refl) (unfold svm.Serial.noLam in refl)
-      (λ k o l j2 h2. ( unfold missesAll misses legB in grind_qf, unfold missesAll misses legB in grind_qf, unfold missesAll misses legB in grind_qf
-                      , cnt-or i ri (λ lo w. missesAll es k (legB j2 + lo) w ≡ true) (unfold missesAll misses legB in grind_qf) (unfold missesAll misses legB in grind_qf) ))
-      (λ M2 o l. unfold missesAll misses in grind_qf ri)
-      (λ k o l j2 h2. (unfold missesAll misses legB in grind_qf, unfold missesAll misses legB in grind_qf))
-      (perc.LegOps.lk-miss ix.prog es db (λ k l. (unfold missesAll misses legB in grind_qf, λ j2 h2. (unfold missesAll misses legB in grind_qf, unfold missesAll misses legB in grind_qf)))))
-    (same-eq ix.prog i _ post q.1)
-
 -- ---- OP 16: market / Dex fields away from the raw totals and activeLegs
 pub resolve-same : (i : ℕ) → RawI i → (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 16 → perc.CoreLife.resolveMkt ix db ≡ ok post → Same ix.prog i db post
 unfolding perc.CoreLife.resolveMkt

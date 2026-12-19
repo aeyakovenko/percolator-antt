@@ -1,0 +1,45 @@
+-- Two test lists that fail alike (generic, for svm-antt's ProgSpec): `Same cs ds` when they agree test by test,
+-- where a test present on one side only always passes once the tests before it passed. Then a guarded result is
+-- the same under either list (`same-gthen`): the extracted tests of a Prog handler and the tests its promise
+-- states fail with the same first code.
+from Prim.Native.Nat use ℕ
+from std.Bool use Bool, true, false, cond, not
+from native.Bool use eqb
+from std.List use List, [], ◌∷◌, ◌++◌
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Res, ok, err, allOk
+from svm.sBPF.ProgSpec use gthen
+
+pub data Same : List (Bool × ℕ) → List (Bool × ℕ) → Type 0 where
+  nil : Same [] []
+  both : {cs ds : List (Bool × ℕ)} (b b' : Bool) (c : ℕ) → b ≡ b' → (b ≡ true → Same cs ds) → Same ((b, c) ∷ cs) ((b', c) ∷ ds)
+  left : {cs ds : List (Bool × ℕ)} (b : Bool) (c : ℕ) → b ≡ true → Same cs ds → Same ((b, c) ∷ cs) ds
+  right : {cs ds : List (Bool × ℕ)} (b : Bool) (c : ℕ) → b ≡ true → Same cs ds → Same cs ((b, c) ∷ ds)
+
+pub same-gthen : {A : Type 0} {cs ds : List (Bool × ℕ)} (x : Res A) → Same cs ds → gthen cs x ≡ gthen ds x
+unfolding gthen
+same-gthen x nil = refl
+same-gthen x (both true b' c e k) = rw (sym e) (same-gthen x (k refl))
+same-gthen x (both false b' c e k) = rw (sym e) refl
+same-gthen x (left b c e s) = rw e (same-gthen x s)
+same-gthen x (right b c e s) = rw e (same-gthen x s)
+
+-- what follows the tests matters only when they pass
+pub gthen-under : {A : Type 0} (cs : List (Bool × ℕ)) (x y : Res A) → (allOk cs ≡ true → x ≡ y) → gthen cs x ≡ gthen cs y
+unfolding gthen allOk
+gthen-under [] x y h = h refl
+gthen-under ((true, c) ∷ cs) x y h = gthen-under cs x y h
+gthen-under ((false, c) ∷ cs) x y h = refl
+
+-- a `req`'s test as Prog states it, as the condition
+pub nb2n : (b : Bool) → not (eqb (svm.sBPF.Prog.b2n b) 0) ≡ b
+unfolding svm.sBPF.Prog.b2n
+nb2n true = refl
+nb2n false = refl
+
+-- a `req` against the stated test (the same condition, or one equal to it), the rest under it
+pub bq : {cs ds : List (Bool × ℕ)} (b' : Bool) (c : ℕ) → (b' ≡ true → Same cs ds) → Same ((not (eqb (svm.sBPF.Prog.b2n b') 0), c) ∷ cs) ((b', c) ∷ ds)
+bq b' c k = both _ b' c (nb2n b') (λ t. k (sym (nb2n b') ∙ t))
+
+pub bqe : {cs ds : List (Bool × ℕ)} (b b' : Bool) (c : ℕ) → b ≡ b' → (b' ≡ true → Same cs ds) → Same ((b, c) ∷ cs) ((b', c) ∷ ds)
+bqe b b' c e k = both b b' c e (λ t. k (sym e ∙ t))

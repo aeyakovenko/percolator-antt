@@ -20,3 +20,13 @@ pub mod FrontFx
 pub mod DebtStep
 pub mod DebtSum
 pub mod DebtOpen
+pub mod DebtClose
+pub mod DebtHand
+pub mod DebtTrade
+pub mod DebtLiq
+pub mod DebtRefresh
+pub mod DebtOther
+pub mod DebtOtherOps
+pub mod DebtMatch
+pub mod DebtTrace
+pub mod DebtFx

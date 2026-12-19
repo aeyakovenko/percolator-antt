@@ -1,0 +1,165 @@
+-- NON-VACUITY of `share-trace` / the clear win's ledger premise: the withdrawal witness's genesis (Bin.InsCall: pool 18
+-- with totalShares 2100, receipt 19 with 1000 shares, Core's Dex / market, the mint, the vault, the LP's token
+-- account) satisfies `ShareSum`
+from Prim.Native.Nat use ℕ, ◌+◌, ◌<◌, ◌≤◌, ◌^◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use Bool, true, false, cond
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from std.List use List, [], ◌∷◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, fld, mem, key
+from perc.Bin.InsCall use accsW, look, POOL, RCP
+
+abbrev pub dW : Db
+dW = look accsW
+
+-- only the pool and the receipt are the module's
+pub fx-own : (k : ℕ) → (dW k).owner ≡ 2 → (k ≡ POOL) ⊎ (k ≡ RCP)
+unfolding look
+fx-own k o =
+  perc.Solvency.bsplit (eqb k POOL) (λ e. inl ((eqb-eq-true_iff _ _).0 e))
+  (λ e. perc.Solvency.bsplit (eqb k RCP) (λ e1. inr ((eqb-eq-true_iff _ _).0 e1))
+  (λ e1. perc.Solvency.bsplit (eqb k perc.NonVacuity.SRC) (λ e2. absurd (let x = rw (e, e1, e2) at o in cc))
+  (λ e2. perc.Solvency.bsplit (eqb k perc.NonVacuity.DEX) (λ e3. absurd (let x = rw (e, e1, e2, e3) at o in cc))
+  (λ e3. perc.Solvency.bsplit (eqb k perc.NonVacuity.MKT) (λ e4. absurd (let x = rw (e, e1, e2, e3, e4) at o in cc))
+  (λ e4. perc.Solvency.bsplit (eqb k perc.NonVacuity.MINT) (λ e5. absurd (let x = rw (e, e1, e2, e3, e4, e5) at o in cc))
+  (λ e5. perc.Solvency.bsplit (eqb k perc.NonVacuity.VAULT) (λ e6. absurd (let x = rw (e, e1, e2, e3, e4, e5, e6) at o in cc))
+  (λ e6. absurd (let x = rw (e, e1, e2, e3, e4, e5, e6) at o in cc))))))))
+
+pub fx-ss : perc.ShareSum.ShareSum perc.NonVacuity.I0 dW
+unfolding perc.ShareSum.isPool perc.ShareSum.recOf perc.Receipts.liveRec look svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr native.List.replicate
+fx-ss p pe = go (fx-own p (perc.ShareSum.pool-own perc.NonVacuity.I0 (dW p) pe))
+  where
+    go : (p ≡ POOL) ⊎ (p ≡ RCP) → (p < 2 ^ 256) × ((S : List ℕ) → svm.Trace.nodupL S ≡ true → ((r : ℕ) → mem r S ≡ true → perc.ShareSum.recOf perc.NonVacuity.I0 p (dW r) ≡ true)
+      → svm.Trace.sumV perc.ShareSum.shV dW S ≤ fld 8 dW p perc.Ins.Layout.P_totalShares)
+    go (inr e) = absurd (let x : perc.ShareSum.isPool perc.NonVacuity.I0 (dW RCP) ≡ true = rw e at pe in grind_qf x)
+    go (inl e) = rw e (omega , λ S nd mm.
+      let one : (r : ℕ) → mem r S ≡ true → r ≡ RCP = λ r m. let rr = mm r m in
+        sel (fx-own r (perc.ShareSum.rec-own perc.NonVacuity.I0 POOL (dW r) rr)) rr in
+      let a = svm.Trace.sumv-single perc.ShareSum.shV dW RCP S one nd in
+      let v : perc.ShareSum.shV dW RCP ≡ 1000 = unfold fld in refl in
+      let t : fld 8 dW POOL perc.Ins.Layout.P_totalShares ≡ 2100 = unfold fld in refl in
+      omega (a, v, t))
+      where
+        sel : {r : ℕ} → (r ≡ POOL) ⊎ (r ≡ RCP) → perc.ShareSum.recOf perc.NonVacuity.I0 POOL (dW r) ≡ true → r ≡ RCP
+        sel (inr e2) rr = e2
+        sel {r} (inl e2) rr = absurd (let x : perc.ShareSum.recOf perc.NonVacuity.I0 POOL (dW POOL) ≡ true = rw e2 at rr in grind_qf x)
+
+-- ==== the same genesis meets INV-1 / INV-2 / INV-3 (Core's Dex 10 and market 11; no Core portfolio)
+pub fx-core : (k : ℕ) → (dW k).owner ≡ perc.NonVacuity.CORE → (k ≡ perc.NonVacuity.DEX) ⊎ (k ≡ perc.NonVacuity.MKT)
+unfolding look
+fx-core k o =
+  perc.Solvency.bsplit (eqb k POOL) (λ e. absurd (let x = rw e at o in cc))
+  (λ e. perc.Solvency.bsplit (eqb k RCP) (λ e1. absurd (let x = rw (e, e1) at o in cc))
+  (λ e1. perc.Solvency.bsplit (eqb k perc.NonVacuity.SRC) (λ e2. absurd (let x = rw (e, e1, e2) at o in cc))
+  (λ e2. perc.Solvency.bsplit (eqb k perc.NonVacuity.DEX) (λ e3. inl ((eqb-eq-true_iff _ _).0 e3))
+  (λ e3. perc.Solvency.bsplit (eqb k perc.NonVacuity.MKT) (λ e4. inr ((eqb-eq-true_iff _ _).0 e4))
+  (λ e4. perc.Solvency.bsplit (eqb k perc.NonVacuity.MINT) (λ e5. absurd (let x = rw (e, e1, e2, e3, e4, e5) at o in cc))
+  (λ e5. perc.Solvency.bsplit (eqb k perc.NonVacuity.VAULT) (λ e6. absurd (let x = rw (e, e1, e2, e3, e4, e5, e6) at o in cc))
+  (λ e6. absurd (let x = rw (e, e1, e2, e3, e4, e5, e6) at o in cc))))))))
+
+pub fx-dex : (k : ℕ) → perc.Global.isDex perc.NonVacuity.CORE (dW k) ≡ true → k ≡ perc.NonVacuity.DEX
+unfolding perc.Global.isDex look svm.Bytes.wr native.List.replicate
+fx-dex k d = sel (fx-core k ((eqb-eq-true_iff _ _).0 (grind_qf d)))
+  where
+    sel : (k ≡ perc.NonVacuity.DEX) ⊎ (k ≡ perc.NonVacuity.MKT) → k ≡ perc.NonVacuity.DEX
+    sel (inl e) = e
+    sel (inr e) = absurd (let x : perc.Global.isDex perc.NonVacuity.CORE (dW perc.NonVacuity.MKT) ≡ true = rw e at d in grind_qf x)
+
+pub fx-mkt : (k : ℕ) → perc.Global.stateOf perc.NonVacuity.CORE true (dW k) ≡ true → k ≡ perc.NonVacuity.MKT
+unfolding perc.Global.stateOf look svm.Bytes.wr native.List.replicate
+fx-mkt k d = sel (fx-core k ((eqb-eq-true_iff _ _).0 (grind_qf d)))
+  where
+    sel : (k ≡ perc.NonVacuity.DEX) ⊎ (k ≡ perc.NonVacuity.MKT) → k ≡ perc.NonVacuity.MKT
+    sel (inr e) = e
+    sel (inl e) = absurd (let x : perc.Global.stateOf perc.NonVacuity.CORE true (dW perc.NonVacuity.DEX) ≡ true = rw e at d in grind_qf x)
+
+pub fx-pfl : (k : ℕ) → perc.Global.stateOf perc.NonVacuity.CORE false (dW k) ≡ true → ⊥
+unfolding perc.Global.stateOf look svm.Bytes.wr native.List.replicate
+fx-pfl k d = sel (fx-core k ((eqb-eq-true_iff _ _).0 (grind_qf d)))
+  where
+    sel : (k ≡ perc.NonVacuity.DEX) ⊎ (k ≡ perc.NonVacuity.MKT) → ⊥
+    sel (inl e) = let x : perc.Global.stateOf perc.NonVacuity.CORE false (dW perc.NonVacuity.DEX) ≡ true = rw e at d in grind_qf x
+    sel (inr e) = let x : perc.Global.stateOf perc.NonVacuity.CORE false (dW perc.NonVacuity.MKT) ≡ true = rw e at d in grind_qf x
+
+pub fx-dexcons : perc.Global.DexCons perc.NonVacuity.CORE (dW perc.NonVacuity.DEX)
+unfolding look svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr native.List.replicate
+fx-dexcons d = refl
+
+pub fx-vault : perc.Solvency.VaultFacts perc.NonVacuity.CORE (perc.Global.world perc.NonVacuity.I0 perc.Bin.InsCall.PW) dW (perc.Solvency.vaultKey dW perc.NonVacuity.DEX)
+    × (fld 8 dW perc.NonVacuity.DEX perc.Core.D_vaultBalance ≤ svm.Spl.amount dW (perc.Solvency.vaultKey dW perc.NonVacuity.DEX))
+    × (fld 32 dW (perc.Solvency.vaultKey dW perc.NonVacuity.DEX) svm.Spl.T_mint ≡ fld 32 dW perc.NonVacuity.DEX perc.Core.D_quoteMint)
+unfolding look svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr native.List.replicate perc.Solvency.vaultKey svm.Trace.regPda perc.Global.world perc.Global.base fld mem
+fx-vault = ((refl, refl, refl, refl, omega, refl, refl, refl, λ z. absurd cc), omega, refl)
+
+pub fx-buckets : (perc.Buckets.vOf (perc.Buckets.rd8 184) dW perc.NonVacuity.MKT ≤ fld 8 dW perc.NonVacuity.DEX 104)
+    × (perc.Buckets.vOf (perc.Buckets.rd8 400) dW perc.NonVacuity.MKT ≤ fld 8 dW perc.NonVacuity.DEX 128)
+unfolding look svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr native.List.replicate perc.Buckets.vOf perc.Buckets.rd8 fld
+fx-buckets = (omega, omega)
+
+pub fx-inv1 : perc.Global.AllP (perc.Global.DexCons perc.NonVacuity.CORE) dW
+fx-inv1 k d = let e = fx-dex k d in rw e (fx-dexcons (rw e at d))
+
+pub fx-inv2 : perc.Solvency.Inv2 perc.NonVacuity.CORE (perc.Global.world perc.NonVacuity.I0 perc.Bin.InsCall.PW) dW
+fx-inv2 = ( λ k d. rw (fx-dex k d) fx-vault , λ k j dk dj ev. fx-dex k dk ∙ sym (fx-dex j dj) )
+
+pub fx-inv3 : perc.Buckets.Inv3 perc.NonVacuity.CORE dW
+fx-inv3 =
+  ( λ d dd S n mems. let ed = fx-dex d dd in rw ed (omega (svm.Trace.sumv-single (perc.Buckets.vOf (perc.Buckets.rd8 184)) dW perc.NonVacuity.MKT S (λ s m. fx-mkt s (mems s m).0) n, fx-buckets.0))
+  , λ d dd S n mems. let ed = fx-dex d dd in rw ed (omega (svm.Trace.sumv-single (perc.Buckets.vOf (perc.Buckets.rd8 400)) dW perc.NonVacuity.MKT S (λ s m. fx-mkt s (mems s m).0) n, fx-buckets.1))
+  , λ d dd S n mems. rw (svm.Trace.sumv-none (perc.Buckets.vOf perc.Buckets.capVal) dW S (λ s m. absurd (fx-pfl s (mems s m).0))) omega )
+
+-- ==== the LP's instant withdrawal (the witness's: 1000 of 1000 shares) meets every premise of `lp-exit-instant`
+abbrev pub stW : svm.Trace.St
+stW = record { db = dW ; slot = 5 }
+
+pub fx-tx0 : perc.LpExitBytes.WdTx0 perc.NonVacuity.I0 perc.Bin.InsCall.ixW dW
+unfolding perc.NonVacuity.K2 look perc.Global.stateOf perc.Ins.Module.nonDup perc.Ins.Module.len native.List.replicate svm.Account.ixLen
+fx-tx0 = record { prog = refl ; n10 = refl ; nd = refl ; len9 = refl ; w0 = refl ; w1 = refl ; s2 = refl ; pool = refl ; binds = refl ; rec = refl
+  ; delay0 = refl ; fund = omega ; burn = (omega, omega) ; cool = inl refl }
+
+pub fx-core0 : perc.LpExitBytes.WdCore perc.NonVacuity.I0 perc.Bin.InsCall.PW stW perc.Bin.InsCall.ixW
+unfolding perc.NonVacuity.K2 look perc.Global.isDex perc.Global.stateOf svm.Trace.signersOk svm.Trace.regPda perc.CoreOps.authOff native.List.replicate perc.Exit.kOf
+fx-core0 = record
+  { prog = refl ; core9 = refl ; tok8 = refl ; op2 = refl ; slot = omega ; sig = refl ; poolPda = refl ; poolOfIns = refl ; pay = refl ; pos = omega
+  ; dex = refl ; mkt = refl ; link = refl ; auth = refl ; authNz = λ z. absurd cc ; mint = refl ; vault = refl
+  ; mintOwn = refl ; mintLen = refl ; mintInit = refl ; mintDec = refl ; vaultState = refl
+  ; dstOwn = refl ; dstLen = refl ; dstState = refl ; dstMint = refl ; dstNotVault = λ z. absurd cc ; dstRoom = omega ; dstFunded = omega }
+
+-- the runtime context of that transaction (the bytes witness's), for every hash S under which the pool is its PDA
+pub fx-rt : (S : svm.Runtime.Pda.Sha) → perc.LpExitBytes.InsRt S (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) perc.Bin.InsCall.cD 49852 perc.Bin.InsCall.XW
+fx-rt S = record { code = (svm.sBPF.ElfRt.elf-ok _ perc.Prog.InsFull.insFull-enc).0 ; entry = refl ; clock = refl ; wf = perc.Bin.InsCall.wfW
+  ; lam = perc.Bin.InsCall.look-all (λ a. a.lamports < svm.sBPF.Isa.U64) accsW (unfold perc.Bin.InsCall.AllA in (omega, (omega, (omega, (omega, (omega, (omega, (omega, omega))))))))
+  ; nx = λ k e. perc.Bin.InsCall.look-all (λ a. a.executable ≡ false) accsW (unfold perc.Bin.InsCall.AllA in (refl, (refl, (refl, (refl, (refl, (refl, (refl, refl)))))))) k
+  ; hs = omega ; ht = omega ; kb = omega }
+
+pub fx-wrt : (S : svm.Runtime.Pda.Sha)
+  → svm.Runtime.Pda.create S (perc.Prog.WdStrict.wdSeedM perc.Bin.InsCall.ixW dW perc.Prog.InsFull.TAG_INS false) 2 ≡ std.Option.some POOL
+  → perc.LpExitBytes.WdRt perc.NonVacuity.I0 perc.Bin.InsCall.PW S perc.Bin.InsCall.ixW.accs [] perc.Bin.InsCall.XW
+unfolding key svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr native.List.replicate svm.Runtime.Invoke.known svm.Runtime.Invoke.privAll svm.Runtime.Invoke.privOne svm.sBPF.CpiDec.expMetas svm.Account.mem svm.Runtime.Invoke.push svm.Runtime.Invoke.top svm.Runtime.Invoke.wKeys svm.Runtime.Invoke.sKeys svm.Runtime.Invoke.keysOf svm.Runtime.CpiStep.translate svm.Runtime.CpiStep.uniq svm.Runtime.CpiStep.accCost look svm.Account.nAccs perc.Prog.InsSpec.kindOf perc.Prog.InsSpec.len svm.Account.fld
+fx-wrt S pda = record { cal = refl ; pda = pda ; kn = refl ; pv = refl ; pk = refl ; ps = refl ; tr = (0, refl) ; B = 2000 ; ub = λ cix d. omega ; cb = omega }
+
+-- ==== THE CLEAR WIN'S INSTANT PATH, APPLIED (positive payout, through the world, on the bytes): at that genesis, for
+-- every hash S under which the pool is its PDA, the withdrawal is a world step paying the LP exactly wPay, and the
+-- certified bytes halt with r0 = 0 on the world's post-state image
+pub nv-instant : (S : svm.Runtime.Pda.Sha)
+  → svm.Runtime.Pda.create S (perc.Prog.WdStrict.wdSeedM perc.Bin.InsCall.ixW dW perc.Prog.InsFull.TAG_INS false) 2 ≡ std.Option.some POOL
+  → (s3 : svm.Trace.St) × svm.Trace.Step (perc.Global.world perc.NonVacuity.I0 perc.Bin.InsCall.PW) stW s3
+    × (svm.Spl.amount s3.db (svm.Account.key perc.Bin.InsCall.ixW 5) ≡ svm.Spl.amount dW (svm.Account.key perc.Bin.InsCall.ixW 5) + perc.Liveness.wPay perc.Bin.InsCall.ixW dW)
+    × ((post : Db) × perc.LpExitBytes.Halts S (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) perc.Bin.InsCall.cD (svm.Runtime.CpiStep.liftC perc.Bin.InsCall.XW.cuse perc.Bin.InsCall.XW.callee)
+         perc.Bin.InsCall.ixW.accs [] 49852 perc.Bin.InsCall.XW post)
+nv-instant S pda =
+  let R = perc.LpExitBytes.lp-exit-instant perc.NonVacuity.I0 perc.Bin.InsCall.PW stW stW fx-inv1 fx-inv2 fx-inv3 fx-ss svm.Trace.here perc.Bin.InsCall.ixW fx-tx0 fx-core0
+    S (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) perc.Bin.InsCall.cD perc.Bin.InsCall.ixW.accs [] 49852 perc.Bin.InsCall.XW (fx-rt S) (fx-wrt S pda) refl refl in
+  (R.0, R.1, R.2, R.3)
+
+-- ... and the payout is positive (1000)
+pub nv-instant-pays : 0 < perc.Liveness.wPay perc.Bin.InsCall.ixW dW
+nv-instant-pays = fx-core0.pos
+
+-- ... and such a hash exists (`wdSha`): the premise is satisfiable
+pub nv-instant-sat : (s3 : svm.Trace.St) × svm.Trace.Step (perc.Global.world perc.NonVacuity.I0 perc.Bin.InsCall.PW) stW s3
+    × (svm.Spl.amount s3.db (svm.Account.key perc.Bin.InsCall.ixW 5) ≡ svm.Spl.amount dW (svm.Account.key perc.Bin.InsCall.ixW 5) + perc.Liveness.wPay perc.Bin.InsCall.ixW dW)
+    × ((post : Db) × perc.LpExitBytes.Halts perc.Bin.InsCall.wdSha (5 ∷ 0 ∷ 0 ∷ 0 ∷ 7 ∷ []) perc.Bin.InsCall.cD (svm.Runtime.CpiStep.liftC perc.Bin.InsCall.XW.cuse perc.Bin.InsCall.XW.callee)
+         perc.Bin.InsCall.ixW.accs [] 49852 perc.Bin.InsCall.XW post)
+nv-instant-sat = nv-instant perc.Bin.InsCall.wdSha perc.Bin.InsCall.withdraw-pda-sat

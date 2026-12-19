@@ -1,0 +1,143 @@
+-- FRONTED DEBT through OP 11, every mode: open, close, hand-off (open-fdi / close-fdi / hand-fdi) and the netted
+-- mode (a close, then a hand-off, then an open, each maybe empty), with the leg accounting (LegW) threaded along
+-- for the Flat / Live facts each segment needs.
+from Prim.Native.Nat use ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌
+from native.Bool use leb, ltb, eqb, eqb-eq-true_iff, eqb-eq-false_iff
+from std.Bool use Bool, true, false, cond, ◌&&◌, ◌||◌, not
+from std.Logic use ◌⊎◌, inl, inr
+from std.List use List, [], ◌∷◌
+from std.Path use refl, sym, ap, ◌≡◌, ◌∙◌
+from svm.Account use Db, Ix, key, fld, ok, err, bind-ok, Res
+from svm.Contract use step-ok
+from perc.CoreOwn use Kinds
+from perc.LegTrade use LegW, legw-eq, close-all, open-all, hand-all, kb-of, Tv
+from perc.CoreLiqPost use ok-inj
+from perc.Showcase.DebtSum use FDI, satP, fdi-up
+from perc.Showcase.DebtOpen use open-fdi
+from perc.Showcase.DebtClose use close-fdi
+from perc.Showcase.DebtHand use hand-fdi
+
+pub fdi-eq : (core U : ℕ) (d e : Db) (M : ℕ) → d ≡ e → FDI core U d M → FDI core U e M
+fdi-eq core U d e M p I = rw (← p) I
+
+-- a segment's result, or the state it started from
+unfoldable pub resOr : Res Db → Db → Db
+resOr (ok x) d = x
+resOr (err e) d = d
+
+pub resor-ok : (r : Res Db) (d e : Db) → r ≡ ok e → resOr r d ≡ e
+unfolding resOr
+resor-ok r d e p = rw p refl
+
+-- a two-party segment's saturation allowance: both parties' existing legs on M
+abbrev pub segD : Db → ℕ → ℕ → ℕ → ℕ
+segD d M X Y = satP d M X (fld 8 d M 8) + satP d M Y (fld 8 d M 8)
+
+-- mode 4's increment: each segment's, at the state the segment starts from (the model run forward)
+unfoldable pub netD : perc.CoreTrade.TA → ℕ → ℕ → Db → ℕ
+netD a B S db =
+  let M = a.M in
+  let both = perc.CoreRefresh.mn a.qty (perc.CoreRefresh.mn (perc.CoreTrade.closeCapOf db M B 2) (perc.CoreTrade.closeCapOf db M S 1)) in
+  let d1 = resOr (cond (ltb 0 both) (perc.CoreTrade.tradeClose (perc.CoreTrade.withQ a both) S B db) (ok db)) db in
+  let rem1 = a.qty - both in
+  let rS = perc.CoreTrade.closeCapOf d1 M S 1 in let rB = perc.CoreTrade.closeCapOf d1 M B 2 in
+  let hS = perc.CoreRefresh.mn rem1 rS in let hB = perc.CoreRefresh.mn rem1 rB in
+  let d2 = resOr (cond (eqb rem1 0) (ok d1) (cond (ltb 0 rS) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hS) 2 S B d1)
+      (cond (ltb 0 rB) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hB) 3 B S d1) (ok d1)))) d1 in
+  let rem2 = cond (eqb rem1 0) 0 (cond (ltb 0 rS) (rem1 - hS) (cond (ltb 0 rB) (rem1 - hB) rem1)) in
+  cond (ltb 0 both) (segD db M S B) 0
+  + cond (eqb rem1 0) 0 (cond (ltb 0 rS) (segD d1 M S B) (cond (ltb 0 rB) (segD d1 M B S) 0))
+  + cond (ltb 0 rem2) (segD d2 M B S) 0
+
+-- ---- MODE 4: a close, a hand-off, an open, each maybe empty
+pub net-fdi : (U : ℕ) (a : perc.CoreTrade.TA) (B S : ℕ) (db post : Db) → Kinds a.prog db a.D a.M B → Kinds a.prog db a.D a.M S → eqb B S ≡ false
+  → LegW a.prog db → perc.CoreTrade.tradeNet a B S db ≡ ok post → FDI a.prog U db a.M → FDI a.prog (U + netD a B S db) post a.M
+unfolding perc.CoreTrade.tradeNet
+net-fdi U a B S db post kB0 kS0 bs L0 h I0 =
+  let M = a.M in
+  let both = perc.CoreRefresh.mn a.qty (perc.CoreRefresh.mn (perc.CoreTrade.closeCapOf db M B 2) (perc.CoreTrade.closeCapOf db M S 1)) in
+  let b0 = bind-ok _ _ post h in
+  let e0 : db ≡ b0.0 = sym (svm.Contract.apply-nil db) ∙ (step-ok _ [] db b0.0 b0.1).1 in
+  let b1 = bind-ok (cond (ltb 0 both) (perc.CoreTrade.tradeClose (perc.CoreTrade.withQ a both) S B b0.0) (ok b0.0)) _ post b0.2 in
+  let d1 = b1.0 in
+  let h1 : cond (ltb 0 both) (perc.CoreTrade.tradeClose (perc.CoreTrade.withQ a both) S B db) (ok db) ≡ ok d1 = rw (← e0) at b1.1 in
+  let p1 : resOr (cond (ltb 0 both) (perc.CoreTrade.tradeClose (perc.CoreTrade.withQ a both) S B db) (ok db)) db ≡ d1 = resor-ok _ db d1 h1 in
+  let C1 = c1 (ltb 0 both) db d1 kB0 kS0 L0 U I0 h1 in
+  let rem1 = a.qty - both in
+  let rS = perc.CoreTrade.closeCapOf d1 M S 1 in let rB = perc.CoreTrade.closeCapOf d1 M B 2 in
+  let b1b = bind-ok _ _ post b1.2 in
+  let e1 : d1 ≡ b1b.0 = sym (svm.Contract.apply-nil d1) ∙ (step-ok _ [] d1 b1b.0 b1b.1).1 in
+  let hS = perc.CoreRefresh.mn rem1 rS in let hB = perc.CoreRefresh.mn rem1 rB in
+  let b2 = bind-ok (cond (eqb rem1 0) (ok b1b.0) (cond (ltb 0 rS) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hS) 2 S B b1b.0)
+      (cond (ltb 0 rB) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hB) 3 B S b1b.0) (ok b1b.0)))) _ post b1b.2 in
+  let d2 = b2.0 in
+  let h2 : cond (eqb rem1 0) (ok d1) (cond (ltb 0 rS) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hS) 2 S B d1)
+      (cond (ltb 0 rB) (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a hB) 3 B S d1) (ok d1))) ≡ ok d2 = rw (← e1) at b2.1 in
+  let p2 = resor-ok _ d1 d2 h2 in
+  let U1 = U + cond (ltb 0 both) (segD db M S B) 0 in
+  let C2 = c2 (eqb rem1 0) (ltb 0 rS) (ltb 0 rB) hS hB d1 d2 C1.1 C1.2 C1.0 U1 C1.3 h2 in
+  let rem2 = cond (eqb rem1 0) 0 (cond (ltb 0 rS) (rem1 - hS) (cond (ltb 0 rB) (rem1 - hB) rem1)) in
+  let U2 = U1 + cond (eqb rem1 0) 0 (cond (ltb 0 rS) (segD d1 M S B) (cond (ltb 0 rB) (segD d1 M B S) 0)) in
+  let G3 = c3 (ltb 0 rem2) rem2 d2 post C2.1 C2.2 C2.0 U2 C2.3 b2.2 in
+  let nd : netD a B S db ≡ cond (ltb 0 both) (segD db M S B) 0
+      + cond (eqb rem1 0) 0 (cond (ltb 0 rS) (segD d1 M S B) (cond (ltb 0 rB) (segD d1 M B S) 0))
+      + cond (ltb 0 rem2) (segD d2 M B S) 0
+    = unfold netD in rw (p1, p2) refl in
+  let le : U2 + cond (ltb 0 rem2) (segD d2 M B S) 0 ≤ U + netD a B S db = omega nd in
+  fdi-up a.prog _ _ post M le G3
+  where
+    sb : eqb S B ≡ false
+    sb = (eqb-eq-false_iff _ _).1 (λ x. (eqb-eq-false_iff _ _).0 bs (sym x))
+    c1 : (x : Bool) (d e : Db) → Kinds a.prog d a.D a.M B → Kinds a.prog d a.D a.M S → LegW a.prog d → (U1 : ℕ) → FDI a.prog U1 d a.M
+      → cond x (perc.CoreTrade.tradeClose (perc.CoreTrade.withQ a (perc.CoreRefresh.mn a.qty (perc.CoreRefresh.mn (perc.CoreTrade.closeCapOf db a.M B 2) (perc.CoreTrade.closeCapOf db a.M S 1)))) S B d) (ok d) ≡ ok e
+      → LegW a.prog e × Kinds a.prog e a.D a.M B × Kinds a.prog e a.D a.M S × FDI a.prog (U1 + cond x (segD d a.M S B) 0) e a.M
+    c1 true d e kb2 ks L U1 I hc =
+      let r = perc.CoreTradePost.close-seg (perc.CoreTrade.withQ a _) S B {E = Tv} {CE = Tv} {FS = Tv} d e ks kb2 sb refl refl refl refl refl hc in
+      (close-all (perc.CoreTrade.withQ a _) S B d e ks kb2 sb L hc, r.2, r.1, close-fdi U1 (perc.CoreTrade.withQ a _) S B d e ks kb2 sb L.0.0 hc I)
+    c1 false d e kb2 ks L U1 I hc = let p : d ≡ e = ok-inj d e hc in (legw-eq a.prog d e p L, rw (← p) kb2, rw (← p) ks, fdi-up a.prog U1 (U1 + 0) e a.M omega (fdi-eq a.prog U1 d e a.M p I))
+    c2 : (x y z : Bool) (qS qB : ℕ) (d e : Db) → Kinds a.prog d a.D a.M B → Kinds a.prog d a.D a.M S → LegW a.prog d → (U1 : ℕ) → FDI a.prog U1 d a.M
+      → cond x (ok d) (cond y (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a qS) 2 S B d) (cond z (perc.CoreTrade.tradeHand (perc.CoreTrade.withQ a qB) 3 B S d) (ok d))) ≡ ok e
+      → LegW a.prog e × Kinds a.prog e a.D a.M B × Kinds a.prog e a.D a.M S × FDI a.prog (U1 + cond x 0 (cond y (segD d a.M S B) (cond z (segD d a.M B S) 0))) e a.M
+    c2 true y z qS qB d e kb2 ks L U1 I hc = let p : d ≡ e = ok-inj d e hc in (legw-eq a.prog d e p L, rw (← p) kb2, rw (← p) ks, fdi-up a.prog U1 (U1 + 0) e a.M omega (fdi-eq a.prog U1 d e a.M p I))
+    c2 false true z qS qB d e kb2 ks L U1 I hc =
+      let r = perc.CoreTradePost.hand-seg (perc.CoreTrade.withQ a qS) 2 S B {E = Tv} {CE = Tv} {FS = Tv} d e ks kb2 sb refl refl refl refl refl hc in
+      (hand-all (perc.CoreTrade.withQ a qS) 2 S B d e ks kb2 sb L hc, r.2, r.1,
+       hand-fdi U1 (perc.CoreTrade.withQ a qS) 2 S B d e ks kb2 sb (kb-of a.prog d a.D a.M S ks L.1) L.0.0 hc I)
+    c2 false false true qS qB d e kb2 ks L U1 I hc =
+      let r = perc.CoreTradePost.hand-seg (perc.CoreTrade.withQ a qB) 3 B S {E = Tv} {CE = Tv} {FS = Tv} d e kb2 ks bs refl refl refl refl refl hc in
+      (hand-all (perc.CoreTrade.withQ a qB) 3 B S d e kb2 ks bs L hc, r.1, r.2,
+       hand-fdi U1 (perc.CoreTrade.withQ a qB) 3 B S d e kb2 ks bs (kb-of a.prog d a.D a.M B kb2 L.1) L.0.0 hc I)
+    c2 false false false qS qB d e kb2 ks L U1 I hc = let p : d ≡ e = ok-inj d e hc in (legw-eq a.prog d e p L, rw (← p) kb2, rw (← p) ks, fdi-up a.prog U1 (U1 + 0) e a.M omega (fdi-eq a.prog U1 d e a.M p I))
+    c3 : (x : Bool) (q : ℕ) (d e : Db) → Kinds a.prog d a.D a.M B → Kinds a.prog d a.D a.M S → LegW a.prog d → (U1 : ℕ) → FDI a.prog U1 d a.M
+      → cond x (perc.CoreTrade.tradeOpen (perc.CoreTrade.withQ a q) B S d) (ok d) ≡ ok e → FDI a.prog (U1 + cond x (segD d a.M B S) 0) e a.M
+    c3 true q d e kb2 ks L U1 I hc = open-fdi U1 (perc.CoreTrade.withQ a q) B S d e kb2 ks bs (kb-of a.prog d a.D a.M B kb2 L.1) L.0.0 hc I
+    c3 false q d e kb2 ks L U1 I hc = fdi-up a.prog U1 (U1 + 0) e a.M omega (fdi-eq a.prog U1 d e a.M (ok-inj d e hc) I)
+
+-- op 11's increment, from the pre-state: the two parties' existing legs (modes 0-3), or mode 4's segments
+unfoldable pub tradeD : Ix → Db → ℕ
+tradeD ix db = let md = perc.CoreTrade.modeT ix in
+  cond (eqb md 0 || eqb md 1 || (eqb md 2 || eqb md 3)) (segD db (perc.CoreTrade.taOf ix).M (key ix 2) (key ix 4)) (netD (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db)
+
+-- ---- OP 11
+pub trade-fdi : (U : ℕ) (ix : Ix) (db post : Db) → LegW ix.prog db → perc.CoreTrade.trade ix db ≡ ok post
+  → FDI ix.prog U db (perc.CoreTrade.taOf ix).M → FDI ix.prog (U + tradeD ix db) post (perc.CoreTrade.taOf ix).M
+unfolding perc.CoreTrade.trade tradeD
+trade-fdi U ix db post L h I0 =
+  let b = bind-ok _ _ post h in
+  let q = step-ok _ [] db b.0 b.1 in
+  let e0 : b.0 ≡ db = sym q.1 ∙ svm.Contract.apply-nil db in
+  let H = perc.CoreTradePost.head-t ix db q.0 in
+  let md = perc.CoreTrade.modeT ix in
+  go H (eqb md 0) (eqb md 1) (eqb md 2 || eqb md 3) (eqb md 4) (rw e0 at b.2)
+  where
+    go : perc.CoreTradePost.HeadT ix db → (x y z w : Bool)
+      → cond x (perc.CoreTrade.tradeOpen (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db)
+          (cond y (perc.CoreTrade.tradeClose (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db)
+          (cond z (perc.CoreTrade.tradeHand (perc.CoreTrade.taOf ix) (perc.CoreTrade.modeT ix) (key ix 2) (key ix 4) db)
+          (cond w (perc.CoreTrade.tradeNet (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db) (err perc.Errors.invalidParams)))) ≡ ok post
+      → FDI ix.prog (U + cond (x || y || z) (segD db (perc.CoreTrade.taOf ix).M (key ix 2) (key ix 4)) (netD (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db)) post (perc.CoreTrade.taOf ix).M
+    go H true y z w h2 = open-fdi U (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db post H.kA H.kB H.ab (kb-of ix.prog db _ _ (key ix 2) H.kA L.1) L.0.0 h2 I0
+    go H false true z w h2 = close-fdi U (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db post H.kA H.kB H.ab L.0.0 h2 I0
+    go H false false true w h2 = hand-fdi U (perc.CoreTrade.taOf ix) (perc.CoreTrade.modeT ix) (key ix 2) (key ix 4) db post H.kA H.kB H.ab (kb-of ix.prog db _ _ (key ix 2) H.kA L.1) L.0.0 h2 I0
+    go H false false false true h2 = net-fdi U (perc.CoreTrade.taOf ix) (key ix 2) (key ix 4) db post H.kA H.kB H.ab L h2 I0
+    go H false false false false h2 = absurd (let z : err perc.Errors.invalidParams ≡ ok post = h2 in cc)

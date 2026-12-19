@@ -1,0 +1,318 @@
+-- NON-VACUITY of `frontedDebtInv-trace`: a FLAT genesis (Dex 10, ACTIVE market 11 with no OI, raw basis or open
+-- leg, no portfolio) satisfies the whole bundle B (LegW, r a funded Core market with OiR, the gated FDI at
+-- allowance 0); along a real transaction through the world (op 4 UpdateOracle by the market's oracle authority) the
+-- TRACE theorem gives the bundle at the end.
+from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌*◌, ◌<◌, ◌≤◌
+from native.Bool use eqb, eqb-eq-true_iff
+from std.Bool use Bool, true, false, cond
+from std.List use List, [], ◌∷◌
+from std.Bool use ◌||◌
+from std.Path use refl, sym, ◌≡◌, ◌∙◌
+from std.Logic use ◌⊎◌, inl, inr
+from svm.Account use Db, Ix, fld, mem, ok
+from perc.Global use world
+from perc.NonVacuity use I4, P4, fromOk
+from perc.Showcase.CounterGen use dbCx
+from perc.Showcase.CounterFx use ixO, KC, KO
+from perc.LegSum use legI
+from perc.LegTrade use LegW
+
+-- the genesis: the W1 genesis's market with no OI, raw basis or open leg, and no portfolio
+abbrev pub dbZ : Db
+dbZ k = cond (eqb k 11)
+  (record (dbCx 11) { bytes = svm.Bytes.wr 8 (svm.Bytes.wr 8 (svm.Bytes.wr 8 (dbCx 11).bytes 288 0) 224 0) 208 0 })
+  (cond (eqb k 12) svm.Account.empty (dbCx k))
+
+abbrev pub stZ : svm.Trace.St
+stZ = record { db = dbZ ; slot = 400 }
+
+-- only market 11 is a Core market or portfolio
+pub zfx-st : (mk : Bool) (k : ℕ) → perc.Global.stateOf 102 mk (dbZ k) ≡ true → (mk ≡ true) × (k ≡ 11)
+unfolding KC perc.Global.stateOf
+zfx-st mk k d = perc.Solvency.bsplit mk (λ t. go1 (rw t at d) t) (λ t. go2 (rw t at d))
+  where
+    go1 : perc.Global.stateOf 102 true (dbZ k) ≡ true → mk ≡ true → (mk ≡ true) × (k ≡ 11)
+    go1 d2 t = (t, perc.Solvency.bsplit (eqb k 11) (λ e1. (eqb-eq-true_iff _ _).0 e1)
+      (λ e1. perc.Solvency.bsplit (eqb k 12) (λ e2. absurd (let x = rw (e1, e2) at d2 in cc))
+      (λ e2. perc.Solvency.bsplit (eqb k 10) (λ e. absurd (let x = rw (e1, e2, (eqb-eq-true_iff _ _).0 e) at d2 in cc)) (λ e. absurd (let x = rw (e1, e2, e) at d2 in cc)))))
+    go2 : perc.Global.stateOf 102 false (dbZ k) ≡ true → (mk ≡ true) × (k ≡ 11)
+    go2 d2 = perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw e1 at d2 in grind_qf (x, svm.Bytes.length-wr 8 (svm.Bytes.wr 8 (svm.Bytes.wr 8 (dbCx 11).bytes 288 0) 224 0) 208 0,
+          svm.Bytes.length-wr 8 (svm.Bytes.wr 8 (dbCx 11).bytes 288 0) 224 0, svm.Bytes.length-wr 8 (dbCx 11).bytes 288 0)))
+      (λ e1. perc.Solvency.bsplit (eqb k 12) (λ e2. absurd (let x = rw (e1, e2) at d2 in cc))
+      (λ e2. perc.Solvency.bsplit (eqb k 10) (λ e. absurd (let x = rw (e1, e2, (eqb-eq-true_iff _ _).0 e) at d2 in cc)) (λ e. absurd (let x = rw (e1, e2, e) at d2 in cc))))
+
+pub zfx-nopfl : (k : ℕ) → perc.LegSum.SF 102 dbZ k → ⊥
+zfx-nopfl k s = let z = (zfx-st false k s).0 in absurd (let y : false ≡ true = z in cc)
+
+pub zfx-flds : (fld 8 dbZ 11 224 ≡ 0) × (fld 8 dbZ 11 232 ≡ 0) × (fld 8 dbZ 11 208 ≡ 0) × (fld 8 dbZ 11 216 ≡ 0) × (fld 8 dbZ 11 192 ≡ 0)
+  × (fld 8 dbZ 11 360 ≡ 0) × (fld 8 dbZ 11 288 ≡ 0) × (fld 1 dbZ 11 4 ≡ 0)
+unfolding KC fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr
+zfx-flds = (refl, refl, refl, refl, refl, refl, refl, refl)
+
+pub zfx-oir : perc.CoreRefresh.OiR dbZ 11
+zfx-oir = let f = zfx-flds in rw (f.0, f.1, f.2, f.3) (omega, omega, omega, omega, λ z. refl)
+
+pub zfx-sm : perc.LegSum.SM 102 dbZ 11
+unfolding KC perc.Global.stateOf svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr
+zfx-sm = refl
+
+pub zfx-w : LegW 102 dbZ
+zfx-w =
+  ( ( λ k o l j hj. absurd (zfx-nopfl k (sf k o l))
+    , λ i ri M sm S nd cp. le0 i M S cp
+    , λ i re M sm S nd ol cv. let eM : M ≡ 11 = (zfx-st true M sm).1 in rw eM (raw0 i re S) )
+  , λ k s. rw (zfx-st true k s).1 (unfold KC fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr in omega)
+  , λ F s. absurd (zfx-nopfl F s)
+  , λ F s. absurd (zfx-nopfl F s) )
+  where
+    sf : (k : ℕ) → (dbZ k).owner ≡ 102 → native.List.length (dbZ k).bytes ≡ 976 → perc.LegSum.SF 102 dbZ k
+    sf k o l = perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw e1 at l in grind_qf (x, svm.Bytes.length-wr 8 (svm.Bytes.wr 8 (svm.Bytes.wr 8 (dbCx 11).bytes 288 0) 224 0) 208 0,
+          svm.Bytes.length-wr 8 (svm.Bytes.wr 8 (dbCx 11).bytes 288 0) 224 0, svm.Bytes.length-wr 8 (dbCx 11).bytes 288 0)))
+      (λ e1. perc.Solvency.bsplit (eqb k 12) (λ e2. absurd (let x = rw (e1, e2) at o in cc))
+      (λ e2. perc.Solvency.bsplit (eqb k 10) (λ e. absurd (let x = rw (e1, e2, (eqb-eq-true_iff _ _).0 e) at l in cc)) (λ e. absurd (let x = rw (e1, e2, e) at o in cc))))
+    le0 : (i M : ℕ) (S : List ℕ) → ((s : ℕ) → mem s S ≡ true → perc.Global.stateOf 102 false (dbZ s) ≡ true)
+      → svm.Trace.sumV (λ d s. legI i d s M) dbZ S ≤ fld 8 dbZ M (perc.LegSum.iTot i)
+    le0 i M [] cp = unfold svm.Trace.sumV in omega
+    le0 i M (s ∷ ss) cp = absurd (zfx-nopfl s (cp s (unfold mem in grind_qf (svm.Account.eqb-refl s))))
+    raw0 : (i : ℕ) → perc.LegSum.RawE i → (S : List ℕ) → fld 8 dbZ 11 (perc.LegSum.iTot i) ≤ svm.Trace.sumV (λ d F. legI i d F 11) dbZ S
+    raw0 i (inl e) S = rw (e, zfx-flds.0) omega
+    raw0 i (inr e) S = rw (e, zfx-flds.1) omega
+
+-- the bundle at the genesis, allowance 0
+pub zfx-b : perc.Showcase.DebtTrace.B 102 0 dbZ 11
+zfx-b = ((zfx-w, zfx-sm, zfx-oir, unfold KC in omega),
+  λ np S nd ol c0 c1. let f = zfx-flds in rw (f.0, f.1, f.4, f.5) omega)
+
+-- ---- one transaction: the oracle update
+abbrev pub postZO : Db
+postZO = fromOk ((world I4 P4).run 102 ixO dbZ)
+
+pub zfx-orun : (world I4 P4).run 102 ixO dbZ ≡ ok postZO
+unfolding KC KO world perc.Global.coreRun perc.CoreAll.ownRun fromOk
+zfx-orun = refl
+
+pub zfx-oup : perc.CoreOracle.updateOracle ixO dbZ ≡ ok postZO
+unfolding KC KO world perc.Global.coreRun perc.CoreAll.ownRun fromOk
+zfx-oup = refl
+
+pub zfx-oframe : svm.Trace.Frame ixO dbZ postZO
+unfolding svm.Account.key mem svm.Bytes.rd svm.Bytes.byte
+zfx-oframe k m = (perc.CoreOracle.oracle-post ixO dbZ _ refl zfx-oup).frame k (grind_qf m)
+
+abbrev pub stZ1 : svm.Trace.St
+stZ1 = record { db = svm.Account.commit (std.List.◌++◌ ixO.writable []) dbZ postZO ; slot = 450 }
+
+pub zfx-ostep : svm.Trace.Step (world I4 P4) stZ stZ1
+zfx-ostep = unfold svm.Trace.regPda in svm.Trace.step omega (svm.Trace.tours ixO _ refl (unfold world mem in refl) (unfold world svm.Trace.signersOk in refl) zfx-orun zfx-oframe svm.Trace.tnil)
+
+pub zfx-reach : svm.Trace.Reach (world I4 P4) stZ stZ1
+zfx-reach = svm.Trace.next svm.Trace.here zfx-ostep
+
+-- ==== the TRACE theorems along the trace
+pub nv-fdi-unc : perc.Showcase.DebtTrace.B 102 (0 + perc.Showcase.CounterSum.reachUnc zfx-reach 102 11 + perc.Showcase.DebtTrace.reachSat zfx-reach 102 (perc.Global.matcherOf I4 P4) 11) stZ1.db 11
+nv-fdi-unc = perc.Showcase.DebtTrace.frontedDebtInv-unc-trace I4 P4 stZ stZ1 zfx-reach 11 0 zfx-b
+
+-- INV-W at the genesis: no portfolio, one market (its realizedPool / residual and the pot mutex as dbCx's)
+pub zfx-same : (k : ℕ) → eqb k 11 ≡ false → eqb k 12 ≡ false → dbZ k ≡ dbCx k
+zfx-same k a b = rw (a, b) refl
+
+pub zfx-dex : (k : ℕ) → perc.Global.isDex 102 (dbZ k) ≡ true → k ≡ 10
+unfolding KC perc.Global.isDex
+zfx-dex k d = perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw e1 at d in cc))
+  (λ e1. perc.Solvency.bsplit (eqb k 12) (λ e2. absurd (let x = rw (e1, e2) at d in cc))
+    (λ e2. perc.Showcase.CounterFx.cx-dex k (std.Path.subst (λ a. perc.Global.isDex 102 a ≡ true) (zfx-same k e1 e2) d)))
+
+pub zfx-vals : (perc.Showcase.PnlStep.RI dbZ 11) × (perc.Showcase.PnlStep.Mx dbZ 11)
+  × (perc.Buckets.vOf (perc.Buckets.rd8 176) dbZ 11 ≤ fld 8 dbZ 10 112) × (perc.Buckets.vOf (perc.Buckets.rd8 304) dbZ 11 ≤ fld 8 dbZ 10 120)
+unfolding KC perc.Buckets.vOf perc.Buckets.rd8 fld svm.Bytes.rd svm.Bytes.byte svm.Bytes.wr
+zfx-vals = (λ e. absurd (let x : 0 ≡ 2 = e in cc), refl, omega, omega)
+
+pub sumv-none : (v : Db → ℕ → ℕ) (db : Db) (S : List ℕ) → ((s : ℕ) → mem s S ≡ true → ⊥) → svm.Trace.sumV v db S ≡ 0
+unfolding svm.Trace.sumV mem
+sumv-none v db [] h = refl
+sumv-none v db (s ∷ S) h = absurd (h s (unfold mem in eqb-self s))
+  where
+    eqb-self : (n : ℕ) → (eqb n n || mem n S) ≡ true
+    eqb-self n = rw ((eqb-eq-true_iff n n).1 refl) refl
+
+pub zfx-invW : perc.Showcase.PnlInv.InvW 102 dbZ
+zfx-invW =
+  ( λ M mk S n ps. rw (sumv-none (λ d s. perc.Showcase.PnlStep.lsum d s M) dbZ S (λ s m. zfx-nopfl s (ps s m))) omega
+  , λ M mk. rw (zfx-st true M mk).1 zfx-vals.0
+  , λ M mk. rw (zfx-st true M mk).1 zfx-vals.1
+  , λ d dd S n mems. rw (zfx-dex d dd) (omega (svm.Trace.sumv-single (perc.Buckets.vOf (perc.Buckets.rd8 176)) dbZ 11 S (λ s m. (zfx-st true s (mems s m).0).1) n, zfx-vals.2))
+  , λ d dd S n mems. rw (zfx-dex d dd) (omega (svm.Trace.sumv-single (perc.Buckets.vOf (perc.Buckets.rd8 304)) dbZ 11 S (λ s m. (zfx-st true s (mems s m).0).1) n, zfx-vals.3))
+  , λ M mk. rw (zfx-st true M mk).1 omega )
+
+pub nv-resolve-fronted : perc.Showcase.DebtTrace.ReachRes zfx-reach 102 (perc.Global.matcherOf I4 P4) 11 0
+nv-resolve-fronted = perc.Showcase.DebtTrace.resolve-fronted-trace I4 P4 stZ stZ1 zfx-reach 11 0 zfx-b zfx-invW
+
+-- the fresh-market form (U = 0 at genesis), on the same trace
+pub nv-fdi-fresh : perc.Showcase.DebtTrace.B 102 (perc.Showcase.CounterSum.reachUnc zfx-reach 102 11 + perc.Showcase.DebtTrace.reachSat zfx-reach 102 (perc.Global.matcherOf I4 P4) 11) stZ1.db 11
+nv-fdi-fresh = let f = zfx-flds in perc.Showcase.DebtTrace.frontedDebtInv-fresh-trace I4 P4 stZ stZ1 zfx-reach 11 zfx-b.0 f.4 f.5 f.0 f.1
+
+-- ==== A NON-FLAT WITNESS: from the op-23 open fixture's genesis (a flat market 11, two portfolios 16 / 18 with no
+-- legs), one real op-23 open through the world gives a state with a long / short pair; the theorem holds there.
+-- ---- the op-23 open's frame
+abbrev pub postM : Db
+postM = fromOk ((world I4 perc.NonVacuity.P5).run 102 perc.MatchFx.ixOpen1 perc.MatchFx.dbOpen1)
+
+pub mfx-frame : svm.Trace.Frame perc.MatchFx.ixOpen1 perc.MatchFx.dbOpen1 postM
+unfolding perc.MatchFx.K world perc.Global.coreRun perc.Global.matcherOf perc.Global.base svm.Trace.foreignCallee svm.Trace.sigOk svm.Trace.allK svm.Trace.fChk
+  svm.Trace.zeros svm.Trace.regPda svm.Trace.authBy svm.Trace.fAuth svm.Trace.isMultisig svm.Trace.tokSafe fromOk mem
+mfx-frame k m =
+  let n10 : eqb k 10 ≡ false = grind_qf m in let n11 : eqb k 11 ≡ false = grind_qf m in let n16 : eqb k 16 ≡ false = grind_qf m in
+  let n18 : eqb k 18 ≡ false = grind_qf m in let n31 : eqb k 31 ≡ false = grind_qf m in
+  simp (n10, n11, n16, n18, n31) refl
+
+abbrev pub dbO : Db
+dbO = perc.MatchFx.dbOpen1
+
+-- only market 11 is a Core market; only 16 and 18 are Core portfolios
+pub ofx-st : (mk : Bool) (k : ℕ) → perc.Global.stateOf 102 mk (dbO k) ≡ true → ((mk ≡ true) × (k ≡ 11)) ⊎ ((mk ≡ false) × ((k ≡ 16) ⊎ (k ≡ 18)))
+unfolding perc.MatchFx.K perc.Global.stateOf
+ofx-st mk k d =
+  perc.Solvency.bsplit (eqb k 11) (λ e. perc.Solvency.bsplit mk (λ t. inl (t, (eqb-eq-true_iff _ _).0 e)) (λ t. absurd (let x = rw (e, t) at d in grind_qf x)))
+  (λ e. perc.Solvency.bsplit (eqb k 16) (λ e2. perc.Solvency.bsplit mk (λ t. absurd (let x = rw (e, e2, t) at d in grind_qf x)) (λ t. inr (t, inl ((eqb-eq-true_iff _ _).0 e2))))
+  (λ e2. perc.Solvency.bsplit (eqb k 18) (λ e3. perc.Solvency.bsplit mk (λ t. absurd (let x = rw (e, e2, e3, t) at d in grind_qf x)) (λ t. inr (t, inr ((eqb-eq-true_iff _ _).0 e3))))
+  (λ e3. perc.Solvency.bsplit (eqb k 10) (λ e4. absurd (let x = rw (e, e2, e3, e4) at d in grind_qf x))
+  (λ e4. perc.Solvency.bsplit (eqb k 30) (λ e5. absurd (let x = rw (e, e2, e3, e4, e5) at d in grind_qf x))
+  (λ e5. perc.Solvency.bsplit (eqb k 31) (λ e6. absurd (let x = rw (e, e2, e3, e4, e5, e6) at d in grind_qf x))
+  (λ e6. absurd (let x = rw (e, e2, e3, e4, e5, e6) at d in grind_qf x)))))))
+
+pub ofx-slot0 : (j : ℕ) → j < 8 → perc.LegOps.FlatS dbO 16 j
+unfolding perc.MatchFx.K fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB
+ofx-slot0 zero h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc zero) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc zero)) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc zero))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc (suc zero)))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc (suc (suc zero))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc (suc (suc (suc zero)))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc (suc (suc (suc (suc zero))))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot0 (suc (suc (suc (suc (suc (suc (suc (suc j)))))))) h = absurd (omega h)
+
+pub ofx-slot1 : (j : ℕ) → j < 8 → perc.LegOps.FlatS dbO 18 j
+unfolding perc.MatchFx.K fld svm.Bytes.rd svm.Bytes.byte perc.CoreRefresh.legB
+ofx-slot1 zero h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc zero) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc zero)) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc zero))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc (suc zero)))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc (suc (suc zero))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc (suc (suc (suc zero)))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc (suc (suc (suc (suc zero))))))) h = (λ z. refl, omega, λ z. refl)
+ofx-slot1 (suc (suc (suc (suc (suc (suc (suc (suc j)))))))) h = absurd (omega h)
+
+pub ofx-legs : (i : ℕ) → (legI i dbO 16 11 ≡ 0) × (legI i dbO 18 11 ≡ 0)
+unfolding perc.MatchFx.K fld svm.Bytes.rd svm.Bytes.byte perc.LegSum.sumS
+ofx-legs i = (refl, refl)
+
+pub ofx-flds : (fld 8 dbO 11 224 ≡ 0) × (fld 8 dbO 11 232 ≡ 0) × (fld 8 dbO 11 208 ≡ 0) × (fld 8 dbO 11 216 ≡ 0) × (fld 8 dbO 11 192 ≡ 0)
+  × (fld 8 dbO 11 360 ≡ 0)
+unfolding perc.MatchFx.K fld svm.Bytes.rd svm.Bytes.byte
+ofx-flds = (refl, refl, refl, refl, refl, refl)
+
+pub ofx-lock : perc.LockSum.LockAt dbO 16 × perc.LockSum.LockAt dbO 18
+unfolding perc.MatchFx.K fld svm.Bytes.rd svm.Bytes.byte perc.LockSum.ssumS
+ofx-lock = (refl, refl)
+
+pub ofx-pf : (k : ℕ) → perc.Global.stateOf 102 false (dbO k) ≡ true → (k ≡ 16) ⊎ (k ≡ 18)
+ofx-pf k s = sel (ofx-st false k s)
+  where
+    sel : ((false ≡ true) × (k ≡ 11)) ⊎ ((false ≡ false) × ((k ≡ 16) ⊎ (k ≡ 18))) → (k ≡ 16) ⊎ (k ≡ 18)
+    sel (inl x) = absurd (let y : false ≡ true = x.0 in cc)
+    sel (inr x) = x.1
+
+pub ofx-l0 : (i s : ℕ) → (s ≡ 16) ⊎ (s ≡ 18) → legI i dbO s 11 ≡ 0
+ofx-l0 i s (inl e) = rw e (ofx-legs i).0
+ofx-l0 i s (inr e) = rw e (ofx-legs i).1
+
+pub ofx-z0 : (i : ℕ) (S : List ℕ) → ((s : ℕ) → mem s S ≡ true → perc.Global.stateOf 102 false (dbO s) ≡ true) → svm.Trace.sumV (λ d s. legI i d s 11) dbO S ≡ 0
+unfolding svm.Trace.sumV mem
+ofx-z0 i [] cp = refl
+ofx-z0 i (s ∷ ss) cp =
+  let r = ofx-z0 i ss (λ x m. cp x (grind_qf m)) in
+  let v = ofx-l0 i s (ofx-pf s (cp s (grind_qf (svm.Account.eqb-refl s)))) in omega (r, v)
+
+pub ofx-w : LegW 102 dbO
+ofx-w =
+  ( ( λ k o l j hj. fl k o l j hj
+    , λ i ri M sm S nd cp. rw (mk1 M sm) (omega (ofx-z0 i S cp))
+    , λ i re M sm S nd ol cv. rw (mk1 M sm) (raw0 i re S) )
+  , λ k s. rw (mk1 k s) omega
+  , λ F s. lk F (ofx-st false F s)
+  , λ F s. lp F (ofx-st false F s) )
+  where
+    mk1 : (M : ℕ) → perc.Global.stateOf 102 true (dbO M) ≡ true → M ≡ 11
+    mk1 M s = sel (ofx-st true M s)
+      where
+        sel : ((true ≡ true) × (M ≡ 11)) ⊎ ((true ≡ false) × ((M ≡ 16) ⊎ (M ≡ 18))) → M ≡ 11
+        sel (inl x) = x.1
+        sel (inr x) = absurd (let y : true ≡ false = x.0 in cc)
+    pf : (k : ℕ) → perc.Global.stateOf 102 false (dbO k) ≡ true → (k ≡ 16) ⊎ (k ≡ 18)
+    pf k s = sel (ofx-st false k s)
+      where
+        sel : ((false ≡ true) × (k ≡ 11)) ⊎ ((false ≡ false) × ((k ≡ 16) ⊎ (k ≡ 18))) → (k ≡ 16) ⊎ (k ≡ 18)
+        sel (inl x) = absurd (let y : false ≡ true = x.0 in cc)
+        sel (inr x) = x.1
+    fl : (k : ℕ) → (dbO k).owner ≡ 102 → native.List.length (dbO k).bytes ≡ 976 → (j : ℕ) → j < 8 → perc.LegOps.FlatS dbO k j
+    fl k o l j hj = sel (pf k (unfold perc.MatchFx.K perc.Global.stateOf in perc.Solvency.bsplit (eqb k 16) (λ e. rw ((eqb-eq-true_iff _ _).0 e) refl)
+        (λ e. perc.Solvency.bsplit (eqb k 18) (λ e2. rw ((eqb-eq-true_iff _ _).0 e2) refl) (λ e2. absurd (gl k o l e e2)))))
+      where
+        sel : (k ≡ 16) ⊎ (k ≡ 18) → perc.LegOps.FlatS dbO k j
+        sel (inl e) = rw e (ofx-slot0 j hj)
+        sel (inr e) = rw e (ofx-slot1 j hj)
+        gl : (k : ℕ) → (dbO k).owner ≡ 102 → native.List.length (dbO k).bytes ≡ 976 → eqb k 16 ≡ false → eqb k 18 ≡ false → ⊥
+        gl k o l e e2 = unfold perc.MatchFx.K in perc.Solvency.bsplit (eqb k 11) (λ e1. absurd (let x = rw (e1) at l in grind_qf x))
+          (λ e1. perc.Solvency.bsplit (eqb k 10) (λ e3. absurd (let x = rw (e1, e, e2, e3) at l in grind_qf x))
+          (λ e3. perc.Solvency.bsplit (eqb k 30) (λ e4. absurd (let x = rw (e1, e, e2, e3, e4) at o in grind_qf x))
+          (λ e4. perc.Solvency.bsplit (eqb k 31) (λ e5. absurd (let x = rw (e1, e, e2, e3, e4, e5) at o in grind_qf x))
+          (λ e5. absurd (let x = rw (e1, e, e2, e3, e4, e5) at o in grind_qf x)))))
+    raw0 : (i : ℕ) → perc.LegSum.RawE i → (S : List ℕ) → fld 8 dbO 11 (perc.LegSum.iTot i) ≤ svm.Trace.sumV (λ d F. legI i d F 11) dbO S
+    raw0 i (inl e) S = rw (e, ofx-flds.0) omega
+    raw0 i (inr e) S = rw (e, ofx-flds.1) omega
+    lk : (F : ℕ) → ((false ≡ true) × (F ≡ 11)) ⊎ ((false ≡ false) × ((F ≡ 16) ⊎ (F ≡ 18))) → perc.LockSum.LockAt dbO F
+    lk F (inl x) = absurd (let y : false ≡ true = x.0 in cc)
+    lk F (inr x) = sel x.1
+      where
+        sel : (F ≡ 16) ⊎ (F ≡ 18) → perc.LockSum.LockAt dbO F
+        sel (inl e) = rw e ofx-lock.0
+        sel (inr e) = rw e ofx-lock.1
+    lp : (F : ℕ) → ((false ≡ true) × (F ≡ 11)) ⊎ ((false ≡ false) × ((F ≡ 16) ⊎ (F ≡ 18))) → 0 < (dbO F).lamports
+    lp F (inl x) = absurd (let y : false ≡ true = x.0 in cc)
+    lp F (inr x) = sel x.1
+      where
+        sel : (F ≡ 16) ⊎ (F ≡ 18) → 0 < (dbO F).lamports
+        sel (inl e) = rw e (unfold perc.MatchFx.K in omega)
+        sel (inr e) = rw e (unfold perc.MatchFx.K in omega)
+
+pub ofx-sm : perc.LegSum.SM 102 dbO 11
+unfolding perc.MatchFx.K perc.Global.stateOf svm.Bytes.rd svm.Bytes.byte
+ofx-sm = refl
+
+pub ofx-b : perc.Showcase.DebtTrace.B 102 0 dbO 11
+ofx-b = let f = ofx-flds in
+  ((ofx-w, ofx-sm, rw (f.0, f.1, f.2, f.3) (omega, omega, omega, omega, λ z. refl), unfold perc.MatchFx.K in omega),
+   λ np S nd ol c0 c1. rw (f.0, f.1, f.4, f.5) omega)
+
+-- ---- the op-23 open, a step of the world
+abbrev pub stO : svm.Trace.St
+stO = record { db = dbO ; slot = perc.MatchFx.ixOpen1.slot }
+
+abbrev pub stO1 : svm.Trace.St
+stO1 = record { db = svm.Account.commit (std.List.◌++◌ perc.MatchFx.ixOpen1.writable []) dbO postM ; slot = perc.MatchFx.ixOpen1.slot }
+
+pub ofx-step : svm.Trace.Step (world I4 perc.NonVacuity.P5) stO stO1
+ofx-step = unfold svm.Trace.regPda in svm.Trace.step omega (svm.Trace.tours perc.MatchFx.ixOpen1 _ refl (unfold world mem in refl)
+  (unfold world svm.Trace.signersOk in refl) perc.NonVacuity.M-run mfx-frame svm.Trace.tnil)
+
+pub ofx-reach : svm.Trace.Reach (world I4 perc.NonVacuity.P5) stO stO1
+ofx-reach = svm.Trace.next svm.Trace.here ofx-step
+
+-- the end state holds a long / short pair on market 11 (raw basis on both sides)
+pub ofx-legs-end : (0 < fld 8 stO1.db 11 224) × (0 < fld 8 stO1.db 11 232)
+unfolding perc.MatchFx.K world perc.Global.coreRun perc.Global.matcherOf perc.Global.base svm.Trace.foreignCallee svm.Trace.sigOk svm.Trace.allK svm.Trace.fChk
+  svm.Trace.zeros svm.Trace.regPda svm.Trace.authBy svm.Trace.fAuth svm.Trace.isMultisig svm.Trace.tokSafe fromOk svm.Account.commit svm.Account.reap fld svm.Bytes.rd svm.Bytes.byte
+ofx-legs-end = (omega, omega)
+

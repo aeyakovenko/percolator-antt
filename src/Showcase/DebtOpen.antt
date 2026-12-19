@@ -35,7 +35,7 @@ fdis-eq core U d e M σ π p I = rw (← p) I
 pub open-fdi : (U : ℕ) (a : perc.CoreTrade.TA) (A B : ℕ) (db post : Db)
   → Kinds a.prog db a.D a.M A → Kinds a.prog db a.D a.M B → eqb A B ≡ false → a.M < K256 → Flat a.prog db
   → perc.CoreTrade.tradeOpen a A B db ≡ ok post → FDI a.prog U db a.M
-  → (V : ℕ) × (U ≤ V) × FDI a.prog V post a.M
+  → FDI a.prog (U + (perc.Showcase.DebtSum.satP db a.M A (fld 8 db a.M 8) + perc.Showcase.DebtSum.satP db a.M B (fld 8 db a.M 8))) post a.M
 unfolding perc.CoreTrade.tradeOpen
 open-fdi U a A B db post kA0 kB0 ab kb fl0 h I0 =
   let i : ℕ = 0 in let ri : RawI i = inl refl in
@@ -380,4 +380,19 @@ open-fdi U a A B db post kA0 kB0 ab kb fl0 h I0 =
   let m2 : kS * fld 8 d9 M 232 ≡ kS * fld 8 d8 M 232 + kS * o.addS = rw (r232, pS0, ← t1) (native.Nat.mul-add kS (fld 8 d8 M 232) o.addS) in
   let m3 : o.addL * fld 8 d9 M (perc.CoreLiq.kO 1) ≡ kL * o.addL = rw kL9 (native.Nat.mul_comm o.addL kL) in
   let m4 : o.addS * fld 8 d11 M (perc.CoreLiq.kO 2) ≡ kS * o.addS = rw kS11 (native.Nat.mul_comm o.addS kS) in
-  (Vu, omega, fdis-end P Vu post M _ _ (omega (m1, m2, m3, m4)) Fp)
+  -- the two settles' saturation, from the pre-state
+  let SP = perc.Showcase.DebtSum.satP in
+  let xa1 = perc.Showcase.DebtSum.x-sat-r d2 D M A kA a.slot hcA in
+  let sA21 : satOf d2 M A kA ≡ satOf d1 M A kA
+    = perc.Showcase.DebtSum.sat-fr d1 d2 M A kA (sym (ap (λ x. x A) q2.1) ∙ perc.Showcase.PnlStep.alloc-frame d1 B M mid A ab) (fM d1 d2 e2M 256) (fM d1 d2 e2M 264) in
+  let sA1 : satOf d1 M A kA ≤ SP db M A mid = rw q1.1 at (perc.Showcase.DebtSum.alloc-sat db A M mid M kA0.lF ac1 mA') in
+  let xb1 = perc.Showcase.DebtSum.x-sat-r d3 D M B kB a.slot q4.0 in
+  let lB2 = o2.1 B ∙ kB0.lF in
+  let bD : eqb B D ≡ false = flp kB0.df in let bM : eqb B M ≡ false = flp mB' in
+  let mD : eqb M D ≡ false = flp kA0.dm in
+  let sB32 : satOf d3 M B kB ≡ satOf d2 M B kB = rw (← q3.1) (perc.Showcase.DebtSum.sar-sat D M A kA a.slot uA d2 B kB bD bM ba mD mA') in
+  let sB2 : satOf d2 M B kB ≤ SP d1 M B mid = rw q2.1 at (perc.Showcase.DebtSum.alloc-sat d1 B M mid M lB1 q2.0 mB') in
+  let sB1 : SP d1 M B mid ≡ SP db M B mid = perc.Showcase.DebtSum.satp-eq db d1 M B mid (sym (ap (λ x. x B) q1.1) ∙ perc.Showcase.PnlStep.alloc-frame db A M mid B ba)
+      (fM db d1 e1M 256) (fM db d1 e1M 264) in
+  let le : Vu ≤ U + (SP db M A mid + SP db M B mid) = omega (xa1, sA21, sA1, xb1, sB32, sB2, sB1) in
+  perc.Showcase.DebtSum.fdi-up P Vu _ post M le (fdis-end P Vu post M _ _ (omega (m1, m2, m3, m4)) Fp)

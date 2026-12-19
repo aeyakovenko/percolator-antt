@@ -127,15 +127,15 @@ oracle-oir ix db post h e lM o =
   let l = λ (o2 : ℕ). svm.Account.fld-lt 8 db M o2 in
   let E : (fld 8 (svm.Contract.apply es db) M 208 ≡ oiL) × (fld 8 (svm.Contract.apply es db) M 216 ≡ oiS)
     × (fld 8 (svm.Contract.apply es db) M 224 ≡ fld 8 db M 224) × (fld 8 (svm.Contract.apply es db) M 232 ≡ fld 8 db M 232)
-    × (fld 8 (svm.Contract.apply es db) M 80 ≡ np)
-    = unfold oracleEffects in simp (svm.Contract.fx, lM) (grind (l 208, l 216, l 224, l 232, svm.Bytes.rd-lt 8 ix.ixd 1)) in
+    × (fld 8 (svm.Contract.apply es db) M 80 ≡ np) × (fld 1 (svm.Contract.apply es db) M 4 ≡ fld 1 db M 4)
+    = unfold oracleEffects in simp (svm.Contract.fx, lM) (grind (l 208, l 216, l 224, l 232, svm.Bytes.rd-lt 8 ix.ixd 1, svm.Account.fld-lt 1 db M 4)) in
   let ml : (oiL ≤ mx) × (oiS ≤ mx) = perc.CoreRefresh.bsp (ltb oiS oiL)
     (λ z. rw z (omega ((native.Bool.ltb-eq-true_iff _ _).0 z))) (λ z. rw z (omega ((native.Bool.ltb-eq-false_iff _ _).0 z))) in
   let n : mx * np ≤ perc.CoreRefresh.NT = perc.CoreRefresh.bsp (eqb mx 0)
     (λ z. let e0 : mx ≡ 0 = (native.Bool.eqb-eq-true_iff _ _).0 z in rw e0 omega)
     (λ z. let c : leb (mdc mx np POS_SCALE) MAX_MKT_NOTIONAL ≡ true = unfold oracleV allOk in grind_qf (h, z) in
       perc.CoreRefresh.mdc-nt mx np ((native.Bool.leb-eq-true_iff _ _).0 c)) in
-  rw (← e) (rw (E.0, E.1, E.2, E.3, E.4) (o.0, o.1, perc.CoreRefresh.nt-le oiL mx np ml.0 n, perc.CoreRefresh.nt-le oiS mx np ml.1 n))
+  rw (← e) (rw (E.0, E.1, E.2, E.3, E.4, E.5) (o.0, o.1, perc.CoreRefresh.nt-le oiL mx np ml.0 n, perc.CoreRefresh.nt-le oiS mx np ml.1 n, o.4))
 
 -- ==== what a successful op 4 did: only its market's oracle fields moved (`SPost`, shared with op 14)
 pub oracle-post : (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 4 → updateOracle ix db ≡ ok post → perc.CoreLife.SPost ix db post

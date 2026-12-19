@@ -166,7 +166,6 @@ withdrawCollateral tok fresh ix db = coreDebit tok (wcChecks fresh ix db) F_cap 
 unfoldable pub coreProgram7 : (Ix → Db → Res Db) → (Ix → Db → List (Bool × ℕ)) → Ix → Db → Res Db
 coreProgram7 tok fresh ix db = cond (eqb (rd 1 ix.ixd 0) 7) (withdrawCollateral tok fresh ix db) (err invalidInstruction)
 
-
 -- ---- Core's credit ops (VaultOps.lean): Op 8 DepositInsurance, Op 24 DepositBuffer — permissionless
 -- quote deposits into a market's insurance / buffer bucket — and Op 6 DepositCollateral into a
 -- portfolio's capital. Accounts: 0 dex (W), 1 mkt / portfolio (W), 2 depositor (S), 3 srcTok (W),
@@ -256,8 +255,3 @@ depositPool tok cO tO ix db = coreCredit tok (ciChecks ix db) cO tO ix db
 unfoldable pub depositCollateral : (Ix → Db → Res Db) → Ix → Db → Res Db
 depositCollateral tok ix db = coreCredit tok (dcChecks ix db) F_cap D_totalCapital ix db
 
--- the leg loop reads only the portfolio (account 1) and the per-leg market check
-pub legsFresh-cong : (legMkt : Ix → Db → ℕ → List (Bool × ℕ)) (ix : Ix) (d db : Db) → d (key ix 1) ≡ db (key ix 1)
-  → legMkt ix d ≡ legMkt ix db → legsFresh legMkt ix d ≡ legsFresh legMkt ix db
-unfolding legsFresh legChecks fld
-legsFresh-cong legMkt ix d db e em = rw (e, em) refl

@@ -17,16 +17,30 @@ import re, sys, pathlib
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SVM = ROOT.parent / "svm-antt"
-ALLOWED_DATA = [r"ℕ", r"Bool", r"Ix", r"Db", r"(svm\.Trace\.)?St", r"(perc\.Global\.)?Ids", r"(perc\.Global\.)?Params"]
+ALLOWED_DATA = [r"ℕ", r"Bool", r"Ix", r"Db", r"(svm\.Trace\.)?St", r"(perc\.Global\.)?Ids", r"(perc\.Global\.)?Params",
+                # runtime parameters of a transaction run on the certified bytes (the theorem holds for every value; what is
+                # trusted about them is the named runtime record below)
+                r"svm\.Runtime\.Pda\.Sha", r"List ℕ", r"svm\.Runtime\.Machine\.Code", r"svm\.sBPF\.Sim\.Ctx",
+                r"List ℕ → ℕ → Ix → Db → svm\.Account\.Res \(Db × ℕ × List ℕ × ℕ\)"]
 # binder groups that bind data the theorem quantifies over: `(g s : St)`, `(ix : Ix)`
 ALLOWED_INV = [r"(perc\.Global\.)?AllP \((perc\.Global\.)?DexCons I\.core\) g\.db", r"(perc\.Solvency\.)?Inv2 I\.core \((perc\.Global\.)?world I P\) g\.db",
-               r"(perc\.Buckets\.)?Inv3 I\.core g\.db", r"(perc\.LegTrade\.)?LegW I\.core g\.db", r"(perc\.Showcase\.PnlTrace\.)?InvW I\.core g\.db"]
-ALLOWED_TRACE = [r"(svm\.Trace\.)?Reach \((perc\.Global\.)?world I P\) g [ds]", r"(svm\.Trace\.)?Step \((perc\.Global\.)?world I P\) s s'"]
+               r"(perc\.Buckets\.)?Inv3 I\.core g\.db", r"(perc\.LegTrade\.)?LegW I\.core g\.db", r"(perc\.Showcase\.PnlTrace\.)?InvW I\.core g\.db",
+               r"(perc\.Showcase\.DebtTrace\.)?B I\.core U g\.db r", r"(perc\.MargTrace\.)?MargW I\.core g\.db", r"(perc\.ShareSum\.)?ShareSum I g\.db"]
+ALLOWED_TRACE = [r"(svm\.Trace\.)?Reach \((perc\.Global\.)?world I P\) g [ds]0?", r"(svm\.Trace\.)?Step \((perc\.Global\.)?world I P\) s s'"]
 # (a) pre-state facts a user or client can check on the state before the transaction
 ALLOWED_PRE = [r"liveRec I \(s\.db r\) ≡ true", r"liveVRec I \(s\.db r\) ≡ true", r"0 < \(s\.db r\)\.lamports",
                r"LpExit I P s ix", r"CollExit I P s ix", r"WinExit I P s ixC ix", r"WinClaim I P s ixC", r"WinRealize I P s ix", r"RealizeWd I P s ix ixW", r"WinFront I P s ix", r"FrontWd I P s ix ixW",   # records of pre-state facts: text pinned, fields classified below
                r"(perc\.Receipts\.)?liveRec I \(g\.db r\) ≡ true", r"(perc\.Receipts\.)?liveVRec I \(g\.db r\) ≡ true",
-               r"0 < \(g\.db r\)\.lamports", r"\(g\.db r\)\.owner ≡ I\.core", r"length \(g\.db r\)\.bytes ≡ PFL_SIZE", r"length \(g\.db r\)\.bytes ≡ MKT_SIZE"]
+               r"0 < \(g\.db r\)\.lamports", r"\(g\.db r\)\.owner ≡ I\.core", r"length \(g\.db r\)\.bytes ≡ PFL_SIZE", r"length \(g\.db r\)\.bytes ≡ MKT_SIZE",
+               # the LP's request transaction at its pre-state s0 (Lean: LocalTxSetup / RequestReady / Funded)
+               r"ix1\.prog ≡ I\.ins", r"svm\.Bytes\.rd 1 ix1\.ixd 0 ≡ 4", r"s0\.slot ≤ ix1\.slot", r"svm\.Trace\.signersOk \(perc\.Global\.world I P\) ix1\.signers ≡ true",
+               r"allOk \(perc\.Ins\.Module\.requestChecks \(perc\.Ins\.Module\.kindOf ix1 s0\.db\) ix1 s0\.db\) ≡ true",
+               r"0 < \(s0\.db \(key ix1 1\)\)\.lamports", r"0 < \(s0\.db \(key ix1 0\)\)\.lamports",
+               # the instant path: records of pre-state facts (text pinned, fields classified below)
+               r"WdTx0 I ix s\.db", r"WdCore I P s ix"]
+# named runtime trust (svm-antt runtime / SBF TCB): the compiled program, serialized input, clock, metered budget, the CPI callee law
+ALLOWED_RT = [r"InsRt S1 clk1 c1 cu1 X1", r"svm\.sBPF\.MeterSim\.CallLaw call1", r"X1\.ix ≡ ix1", r"X1\.db0 ≡ s0\.db",
+              r"InsRt S2 clk2 c2 cu2 X2", r"WdRt I P S2 tx2 st2 X2", r"X2\.ix ≡ ix", r"X2\.db0 ≡ s\.db"]
 
 
 def source(mod):
@@ -59,10 +73,9 @@ def binders(part):
 # TEMPORARY premises (team-lead 2026-12-19): AMM-QUOTE = the LP's pinned OracleAmm quotes our reduce-only
 # request (to be discharged by porting OracleAmmMatcher). Only the theorems listed may use it; each use is
 # printed as TEMP so it cannot spread silently.
-# HDR-ROOM = a portfolio's header margin totals have 2^60 to spare (`CloseFwd.Room`, observable at the pre-state; to
-# be discharged by a margin-sum invariant: header ≤ Σ in-use slot margins, flat slots 0, each slot ≤ 2^60).
-TEMP = {"AMM-QUOTE": [r"(perc\.\w+\.)?AmmQuote .*"], "HDR-ROOM": [r"(perc\.\w+\.)?Room .*"]}
-TEMP_USERS = {"AMM-QUOTE": set(), "HDR-ROOM": set()}
+# (HDR-ROOM was discharged by `MargTrace.marg-trace`: `CloseAt` takes the invariant `MO`, `marg-room` gives `Room`.)
+TEMP = {"AMM-QUOTE": [r"(perc\.\w+\.)?AmmQuote .*"]}
+TEMP_USERS = {"AMM-QUOTE": set()}
 
 
 def full(rx, s): return any(re.fullmatch(r, s) for r in rx)
@@ -74,7 +87,7 @@ for line in (ROOT / "tools" / "promises.txt").read_text().splitlines():
     if scope == "LINK":
         lm, ln = qual.rsplit(".", 1)
         signature(source(lm), ln)   # exits if the link theorem is gone
-        print(f"LINK (bytes run this model, svm.sBPF.InsCert) {qual}"); continue
+        print(f"LINK (bytes run this model, perc.Prog.InsCert) {qual}"); continue
     if scope != "TRACE":
         print(f"STEP (not a promise) {qual}"); continue
     mod, name = qual.rsplit(".", 1)
@@ -87,7 +100,7 @@ for line in (ROOT / "tools" / "promises.txt").read_text().splitlines():
             bad += kind is None
         if rest:
             kind = ("Inv at genesis" if full(ALLOWED_INV, rest) else "trace" if full(ALLOWED_TRACE, rest)
-                    else "pre-state fact" if full(ALLOWED_PRE, rest) else None)
+                    else "pre-state fact" if full(ALLOWED_PRE, rest) else "runtime trust" if full(ALLOWED_RT, rest) else None)
             for tag, rx in TEMP.items():
                 if kind is None and full(rx, rest) and name in TEMP_USERS[tag]: kind = f"TEMP {tag}"
             rows.append((qual, rest, kind or "NOT ALLOWED"))
@@ -174,8 +187,14 @@ RWD_FIELDS.update({"wD": "withdraw instruction: the refresh's Dex", "wF": "withd
 FRONT_FIELDS = {k: v for k, v in REAL_FIELDS.items() if k != "cover"}
 FRONT_FIELDS.update({"short": "market fact: realizedPool short of totalPosPnl", "cover": "market fact: realizedPool + the insurance available to front covers totalPosPnl",
   "mfb0": "market parameter: fronting enabled (maxFrontBps > 0)", "mfb1": "market parameter: maxFrontBps <= 10000"})
-FIELD_CLASSES = {"LpExit": LP_FIELDS, "CollExit": COLL_FIELDS, "WinExit": WIN_FIELDS, "WinClaim": CLAIM_FIELDS, "WinRealize": REAL_FIELDS, "RealizeWd": RWD_FIELDS, "WinFront": FRONT_FIELDS, "FrontWd": RWD_FIELDS}
-PREFACT_RECORDS = [("Exit", "LpExit"), ("CoreExit", "CollExit"), ("Showcase/Winner", "WinExit"), ("Showcase/WinnerClaim", "WinClaim"), ("Showcase/Realize", "WinRealize"), ("Showcase/Realize", "RealizeWd"), ("Showcase/Realize", "WinFront"), ("Showcase/Realize", "FrontWd")]
+WD0_FIELDS = {
+  "prog": "instruction", "n10": "instruction (accounts)", "nd": "instruction (no duplicate accounts)", "len9": "instruction (data, no min payout)",
+  "w0": "instruction (writable pool)", "w1": "instruction (writable receipt)", "s2": "instruction (owner signs)",
+  "pool": "the pool account (owner, size, magic)", "binds": "instruction accounts match the pool's bindings",
+  "rec": "own receipt (owner, size, magic, pool, owner binding)", "delay0": "the pool has no withdrawal delay",
+  "fund": "own receipt is funded", "burn": "instruction amount: 0 < burn <= own shares", "cool": "own deposit cooldown passed" }
+FIELD_CLASSES = {"WdTx0": WD0_FIELDS, "WdCore": LP_FIELDS, "LpExit": LP_FIELDS, "CollExit": COLL_FIELDS, "WinExit": WIN_FIELDS, "WinClaim": CLAIM_FIELDS, "WinRealize": REAL_FIELDS, "RealizeWd": RWD_FIELDS, "WinFront": FRONT_FIELDS, "FrontWd": RWD_FIELDS}
+PREFACT_RECORDS = [("LpExitBytes", "WdTx0"), ("LpExitBytes", "WdCore"), ("Exit", "LpExit"), ("CoreExit", "CollExit"), ("Showcase/Winner", "WinExit"), ("Showcase/WinnerClaim", "WinClaim"), ("Showcase/Realize", "WinRealize"), ("Showcase/Realize", "RealizeWd"), ("Showcase/Realize", "WinFront"), ("Showcase/Realize", "FrontWd")]
 for mod, name in PREFACT_RECORDS:
     t = (ROOT / "src" / (mod + ".antt")).read_text()
     m = re.search(r"^pub record " + name + r"\b.*?(?=\n\S)", t, re.S | re.M)

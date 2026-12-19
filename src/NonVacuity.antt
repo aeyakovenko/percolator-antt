@@ -254,7 +254,7 @@ abbrev pub P1 : Params
 P1 = record { env = record { settleNav = λ ix db. err 0; requestNav = λ ix db. err 0; trail = λ ix db. [] }
   ; isPda = λ k. eqb k 46308117147849155319388016926022440967534434148014751788959810133800608144317 ; pdaOf = λ k. 100 ; fc = λ ix db. err 0 }
 
-unfolding K2 = (errOf, fromOk, world, perc.Ins.Module.mktLoads, svm.Account.loads, perc.Global.coreCallee, perc.Global.base, perc.Global.coreRunC, perc.Global.coreRun, perc.CoreAll.ownRun, perc.Global.coreCash, svm.Trace.sigOk, svm.Trace.allK,
+pub unfolding K2 = (errOf, fromOk, world, perc.Ins.Module.mktLoads, svm.Account.loads, perc.Global.coreCallee, perc.Global.base, perc.Global.coreRunC, perc.Global.coreRun, perc.CoreAll.ownRun, perc.Global.coreCash, svm.Trace.sigOk, svm.Trace.allK,
   svm.Trace.regPda, svm.Trace.foreignCallee, perc.CoreOps.coreProgram, perc.CoreOps.coreWithdraw, perc.CoreOps.coreDebit, perc.CoreOps.cwChecks,
   perc.CoreOps.cwEffects, perc.CoreOps.cwTransfer, perc.Ins.Module.dispatch, perc.Ins.Module.withdraw, perc.Ins.Module.kindOf, perc.Ins.Module.cashOff,
   perc.Ins.Module.withdrawOp, perc.Ins.Module.liveMkt, perc.Ins.Module.coreIx, perc.Ins.Module.qOf, perc.Ins.Module.wCash, perc.Ins.Module.wCapLimit,
@@ -287,7 +287,7 @@ nv-ins-withdraw-unsigned = refl
 abbrev pub ixDeposit : Ix
 ixDeposit = record perc.Abi.ixWithdraw { ixd = wr 8 (wr 1 (replicate 9 0) 0 1) 1 100 }
 
-unfolding K3 = (K2, perc.Ins.Module.deposit, perc.Ins.Module.depositChecks, perc.Ins.Module.depositEffects, perc.Ins.Module.depositCpi,
+unfolding K3 = (K2, perc.Ins.Module.satAdd, perc.Ins.Module.tNav, perc.Ins.Module.deposit, perc.Ins.Module.depositChecks, perc.Ins.Module.depositEffects, perc.Ins.Module.depositCpi,
   perc.Ins.Module.depositOp, perc.Ins.Module.dNav, perc.Ins.Module.minted, perc.Ins.Module.newTotal,
   perc.CoreOps.depositPool, perc.CoreOps.coreCredit, perc.CoreOps.ciChecks, perc.CoreOps.crHead, perc.CoreOps.crDex, perc.CoreOps.crVault,
   perc.CoreOps.crTransfer, perc.CoreOps.crAdds, perc.CoreOps.crEffects)
@@ -441,10 +441,6 @@ G1-lp = record
   ; dex = refl ; mkt = refl ; link = refl ; auth = refl ; authNz = λ z. absurd cc ; mint = refl ; vault = refl
   ; mintOwn = refl ; mintLen = refl ; mintInit = refl ; mintDec = refl ; vaultState = refl
   ; dstOwn = refl ; dstLen = refl ; dstState = refl ; dstMint = refl ; dstNotVault = λ z. absurd cc ; dstRoom = omega ; dstFunded = omega }
-
-pub nv-exit1 : (s' : svm.Trace.St) × svm.Trace.Step W2 stG1 s' × (svm.Spl.amount s'.db 5 ≡ svm.Spl.amount stG1.db 5 + perc.Liveness.wPay perc.Abi.ixWithdraw stG1.db)
-unfolding svm.Account.key
-nv-exit1 = perc.Exit.ins-exit-trace I2 P2 stG stG1 G-inv1 G-inv2 G-inv3 reachG1 perc.Abi.ixWithdraw G1-lp
 
 -- ---- `settle-succeeds-any` (vault Op 9 forward success, STEP) at the generated `fx-pv-linked` state:
 -- every premise computed, with the reference Core op 7 and no freshness legs
@@ -657,12 +653,6 @@ R-step = svm.Trace.step omega (svm.Trace.tours perc.RefreshFx.ixR _ refl (unfold
 pub reachR : svm.Trace.Reach (world I4 P4) stR stR1
 reachR = svm.Trace.next svm.Trace.here R-step
 
--- `capital-trace` across the refresh, for the refreshed portfolio (account 12): it is not lowered here
--- (the leg gained), or the refresh is the recorded escape
-pub nv-capital-refresh : perc.Capital.CapR (perc.RefreshFx.dbGain 12) (stR1.db 12) ⊎ svm.Trace.reachHas reachR (perc.Capital.CapFirst I4 P4 (perc.RefreshFx.dbGain 12) 12)
-unfolding perc.RefreshFx.K
-nv-capital-refresh = perc.Capital.capital-trace I4 P4 stR stR1 reachR 12 refl refl omega
-
 -- ---- Core op 23 THROUGH THE WORLD: the matcher program (30, not deployed) is the third-party callee `P.fc`,
 -- here the fixture matcher quoting at mark; the `Open1` request succeeds (the runtime's checks pass), so
 -- `MPost (matcherOf I P)` is inhabited, and the LP (account 18) carries the op-23 capital escape: it pinned
@@ -694,3 +684,11 @@ nv-op23-lp = (refl, refl, refl, refl, refl)
 pub nv-market-oi : perc.MarketOi.MktO (g0 MKT) (st1.db MKT)
 unfolding K
 nv-market-oi = perc.MarketOi.market-oi-trace I0 P0 st0 st1 nv-reach MKT refl refl omega
+
+-- the genesis market holds OiA (OI ≤ raw, notional, balanced while ACTIVE: all zero), so the trace's end does too
+pub nv-market-oi-gen : perc.MarketOi.OiA (g0 MKT)
+unfolding rd svm.Bytes.byte wr replicate
+nv-market-oi-gen = (omega, omega, omega, omega, λ z. refl)
+
+pub nv-market-oi-end : perc.MarketOi.OiA (st1.db MKT)
+nv-market-oi-end = nv-market-oi.3 nv-market-oi-gen

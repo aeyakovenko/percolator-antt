@@ -1,4 +1,6 @@
--- Market bookkeeping: each side of a Core market keeps OI ≤ raw basis and OI·mark ≤ 1e23 (its notional within
+-- Market bookkeeping: while ACTIVE (status 0) a market's two OI sides agree (every open adds qty to both, every
+-- close / ADL haircut removes the same amount from both; one-sided closes run only at status 1; a settle moves the
+-- status only 0 → 1); each side of a Core market keeps OI ≤ raw basis and OI·mark ≤ 1e23 (its notional within
 -- MAX_MKT_NOTIONAL: op 4 refuses a mark past it, an open an OI past it, every other write only lowers OI); OI ≤ raw
 -- because the source requires it at every write:
 -- the open and the close check it, the liquidation's wind-down close and the ADL haircut keep it by their
@@ -21,23 +23,31 @@ from perc.Solvency use bsplit
 from perc.Capital use core-lam
 from perc.MarketCash use not-mkt-pfl, not-mkt-dex
 
--- a market account's sides: OI ≤ raw basis, and OI·mark ≤ 1e23 (notional ≤ MAX_MKT_NOTIONAL)
+-- a market account's sides: OI ≤ raw basis, OI·mark ≤ 1e23 (notional ≤ MAX_MKT_NOTIONAL), and while ACTIVE (status 0)
+-- the two sides' OI agree
 abbrev pub OiA : Account → Type 0
 OiA a = (rd 8 a.bytes 208 ≤ rd 8 a.bytes 224) × (rd 8 a.bytes 216 ≤ rd 8 a.bytes 232)
   × (rd 8 a.bytes 208 * rd 8 a.bytes 80 ≤ perc.CoreRefresh.NT) × (rd 8 a.bytes 216 * rd 8 a.bytes 80 ≤ perc.CoreRefresh.NT)
+  × (rd 1 a.bytes 4 ≡ 0 → rd 8 a.bytes 208 ≡ rd 8 a.bytes 216)
 
--- the relation: same owner program, size and magic; OI ≤ raw is kept; lamports never lower
+-- the market's risk config (MarketCfg): maxFrontBps (+6, u16), IM bps (+128), MM bps (+136), minMm (+296); no ported
+-- op writes them
+abbrev pub CfgEq : Account → Account → Type 0
+CfgEq a b = (rd 2 b.bytes 6 ≡ rd 2 a.bytes 6) × (rd 8 b.bytes 128 ≡ rd 8 a.bytes 128) × (rd 8 b.bytes 136 ≡ rd 8 a.bytes 136) × (rd 8 b.bytes 296 ≡ rd 8 a.bytes 296)
+
+-- the relation: same owner program, size, magic and risk config; OI ≤ raw is kept; lamports never lower
 abbrev pub MktO : Account → Account → Type 0
 MktO a b = (b.owner ≡ a.owner) × (length b.bytes ≡ length a.bytes) × (rd 4 b.bytes 0 ≡ rd 4 a.bytes 0) × (OiA a → OiA b) × (a.lamports ≤ b.lamports)
+  × CfgEq a b
 
 pub mko-pre : svm.Trace.Pre MktO
 mko-pre = record
-  { rf = λ a. (refl, refl, refl, λ x. x, omega)
-  ; tr = λ a b c x y. (y.0 ∙ x.0, y.1 ∙ x.1, y.2 ∙ x.2, λ z. y.3 (x.3 z), omega (x.4, y.4))
+  { rf = λ a. (refl, refl, refl, λ x. x, omega, (refl, refl, refl, refl))
+  ; tr = λ a b c x y. (y.0 ∙ x.0, y.1 ∙ x.1, y.2 ∙ x.2, λ z. y.3 (x.3 z), omega (x.4, y.4), (y.5.0 ∙ x.5.0, y.5.1 ∙ x.5.1, y.5.2 ∙ x.5.2, y.5.3 ∙ x.5.3))
   ; lam = λ a b x. x.4 }
 
 pub kept-mko : (a b : Account) → Kept a b → MktO a b
-kept-mko a b k = (k.1, ap length k.0, rw k.0 refl, λ z. rw k.0 z, k.2)
+kept-mko a b k = (k.1, ap length k.0, rw k.0 refl, λ z. rw k.0 z, k.2, (rw k.0 refl, rw k.0 refl, rw k.0 refl, rw k.0 refl))
 
 pub to-oia : (d : Db) (M : ℕ) → perc.CoreRefresh.OiR d M → OiA (d M)
 to-oia d M x = unfold fld in x
@@ -52,9 +62,11 @@ bucket-oia db post M cO c at z = go c
     go : (cO ≡ 184) ⊎ (cO ≡ 400) → OiA (post M)
     go (inl e) = let f : (o : ℕ) → 192 ≤ o → rd 8 (post M).bytes o ≡ rd 8 (db M).bytes o = λ o h. unfold fld in at 8 o (inr (rw e h)) in
       let g : rd 8 (post M).bytes 80 ≡ rd 8 (db M).bytes 80 = unfold fld in at 8 80 (inl (rw e omega)) in
-      rw (f 208 omega, f 216 omega, f 224 omega, f 232 omega, g) z
+      let s4 : rd 1 (post M).bytes 4 ≡ rd 1 (db M).bytes 4 = unfold fld in at 1 4 (inl (rw e omega)) in
+      rw (f 208 omega, f 216 omega, f 224 omega, f 232 omega, g, s4) z
     go (inr e) = let f : (o : ℕ) → o + 8 ≤ 400 → rd 8 (post M).bytes o ≡ rd 8 (db M).bytes o = λ o h. unfold fld in at 8 o (inl (rw e h)) in
-      rw (f 208 omega, f 216 omega, f 224 omega, f 232 omega, f 80 omega) z
+      let s4 : rd 1 (post M).bytes 4 ≡ rd 1 (db M).bytes 4 = unfold fld in at 1 4 (inl (rw e omega)) in
+      rw (f 208 omega, f 216 omega, f 224 omega, f 232 omega, f 80 omega, s4) z
 
 -- WHAT ONE CASH OP DOES TO A MARKET: no cash op writes OI or raw basis
 pub core-mkoC : (core : ℕ) (fresh : Ix → Db → List (Bool × ℕ)) (ix : Ix) (db post : Db) (r : ℕ) → perc.Global.coreRunC fresh ix db ≡ ok post
@@ -70,9 +82,11 @@ core-mkoC core fresh ix db post r h pc nt n22 o l = go (perc.Global.core-elim co
       → perc.Buckets.CoreWrite core db post (key ix 0) (key ix 1) cO tO → MktO (db r) (post r)
     fin mk cO tO (inr (inr x)) rk st W = absurd (not-mkt-pfl core (db r) (rw (← rk, x.0) at st) l)
     fin mk cO tO (inl x) rk st W = let M = key ix 1 in
-      rw rk (W.own M, W.len M (rw (← rk) o), unfold fld in W.at1 4 0 (inl (rw x.1 omega)), bucket-oia db post M cO (inl x.1) W.at1, omega (rw rk at lamk))
+      rw rk (W.own M, W.len M (rw (← rk) o), unfold fld in W.at1 4 0 (inl (rw x.1 omega)), bucket-oia db post M cO (inl x.1) W.at1, omega (rw rk at lamk),
+        (unfold fld in W.at1 2 6 (inl (rw x.1 omega)), unfold fld in W.at1 8 128 (inl (rw x.1 omega)), unfold fld in W.at1 8 136 (inl (rw x.1 omega)), unfold fld in W.at1 8 296 (inr (rw x.1 omega))))
     fin mk cO tO (inr (inl x)) rk st W = let M = key ix 1 in
-      rw rk (W.own M, W.len M (rw (← rk) o), unfold fld in W.at1 4 0 (inl (rw x.1 omega)), bucket-oia db post M cO (inr x.1) W.at1, omega (rw rk at lamk))
+      rw rk (W.own M, W.len M (rw (← rk) o), unfold fld in W.at1 4 0 (inl (rw x.1 omega)), bucket-oia db post M cO (inr x.1) W.at1, omega (rw rk at lamk),
+        (unfold fld in W.at1 2 6 (inl (rw x.1 omega)), unfold fld in W.at1 8 128 (inl (rw x.1 omega)), unfold fld in W.at1 8 136 (inl (rw x.1 omega)), unfold fld in W.at1 8 296 (inl (rw x.1 omega))))
     go : perc.Global.DCase core ix db post ⊎ perc.Global.CCase core ix db post → MktO (db r) (post r)
     go (inl d) =
       let c = perc.Global.debit-ok d.cs d.cO d.tO ix db post d.run in
@@ -95,7 +109,7 @@ pub own-mkoSP : (prog : ℕ) (db post : Db) (D M F r : ℕ) → perc.CoreOwn.SP 
 own-mkoSP prog db post D M F r R l = bsplit (eqb r M)
   (λ e1. let rk : r ≡ M = (eqb-eq-true_iff _ _).0 e1 in let K = R.keep in
     let a4 : rd 4 (post M).bytes 0 ≡ rd 4 (db M).bytes 0 = unfold fld in K.4 in
-    rw rk (R.own M, R.len M, a4, λ z. to-oia post M (R.oiR (of-oia db M z)), omega (R.lam M)))
+    rw rk (R.own M, R.len M, a4, λ z. to-oia post M (R.oiR (of-oia db M z)), omega (R.lam M), (unfold fld in K.12, unfold fld in K.13, unfold fld in K.14, unfold fld in K.15)))
   (λ e1. let ne : (k : ℕ) (n : ℕ) → length (db k).bytes ≡ n → (n ≡ 464 → ⊥) → eqb r k ≡ false
            = λ k n lk nn. (eqb-eq-false_iff _ _).1 (λ e. nn (sym lk ∙ ap (λ x. length (db x).bytes) (sym e) ∙ l)) in
     rw (R.frame r (ne D 136 R.kd.lD (λ z. absurd cc)) e1 (ne F 976 R.kd.lF (λ z. absurd cc))) (mko-pre.rf (db r)))
@@ -115,15 +129,18 @@ pub own-mko : (core : ℕ) (ix : Ix) (db post : Db) (r : ℕ) → perc.CoreAll.O
 own-mko core ix db post r (inl o) pc nt n22 ow l = own-mkoSP ix.prog db post (key ix 0) (key ix 1) (key ix 2) r o.sp l
 own-mko core ix db post r (inr (inl m)) pc nt n22 ow l = bsplit (eqb r (key ix 1))
   (λ e1. let rk : r ≡ key ix 1 = (eqb-eq-true_iff _ _).0 e1 in let M = key ix 1 in
-    rw rk (m.own M, m.len M, unfold fld in m.keep.5, λ z. to-oia post M (m.oiR (of-oia db M z)), omega (m.lam M)))
+    rw rk (m.own M, m.len M, unfold fld in m.keep.5, λ z. to-oia post M (m.oiR (of-oia db M z)), omega (m.lam M),
+      (unfold fld in m.cfg.0, unfold fld in m.cfg.1, unfold fld in m.cfg.2, unfold fld in m.cfg.3)))
   (λ e1. rw (m.frame r ((eqb-eq-false_iff _ _).1 (λ e. let z : 136 ≡ 464 = sym m.lD ∙ ap (λ x. length (db x).bytes) (sym e) ∙ l in absurd cc)) e1)
     (mko-pre.rf (db r)))
 own-mko core ix db post r (inr (inr (inl w))) pc nt n22 ow l = bsplit (eqb r (key ix 0))
   (λ e0. let rk : r ≡ key ix 0 = (eqb-eq-true_iff _ _).0 e0 in let M = key ix 0 in
     let f : (n o : ℕ) → perc.CoreLife.hdrFree o n ≡ true → rd n (post M).bytes o ≡ rd n (db M).bytes o = λ n o d. unfold fld in w.miss n o d in
-    rw rk (w.own M, w.len M, f 4 0 (unfold perc.CoreLife.hdrFree in refl), λ z. to-oia post M (w.oiR (of-oia db M z)), omega (w.lam M)))
+    rw rk (w.own M, w.len M, f 4 0 (unfold perc.CoreLife.hdrFree in refl), λ z. to-oia post M (w.oiR (of-oia db M z)), omega (w.lam M),
+      (f 2 6 (unfold perc.CoreLife.hdrFree in refl), f 8 128 (unfold perc.CoreLife.hdrFree in refl), f 8 136 (unfold perc.CoreLife.hdrFree in refl), f 8 296 (unfold perc.CoreLife.hdrFree in refl))))
   (λ e0. rw (w.frame r e0) (mko-pre.rf (db r)))
-own-mko core ix db post r (inr (inr (inr (inr T)))) pc nt n22 ow l = chain-mko ix.prog (key ix 0) r T.ch l
+own-mko core ix db post r (inr (inr (inr (inr (inl T))))) pc nt n22 ow l = chain-mko ix.prog (key ix 0) r T.ch l
+own-mko core ix db post r (inr (inr (inr (inr (inr C))))) pc nt n22 ow l = chain-mko ix.prog (key ix 0) r C.ch l
 own-mko core ix db post r (inr (inr (inr (inl L)))) pc nt n22 ow l =
   let c = chain-mko ix.prog (key ix 0) r L.ch l in
   mko-pre.tr (db r) (L.mid r) (post r) c (tk L.tr (c.0 ∙ ow))
@@ -218,8 +235,8 @@ no-esc (svm.Trace.next rc (svm.Trace.step le t)) (inl x) = no-esc rc x
 no-esc (svm.Trace.next rc (svm.Trace.step le t)) (inr x) = tx-no t x
 
 -- ==== TRACE THEOREM (market bookkeeping): from ANY state `g`, along ANY trace to ANY `d` (any programs,
--- signers, slots, third-party CPIs): a funded Core market `r` keeps its owner program, size and magic, and if
--- each side had OI ≤ raw basis at `g`, each side still has. No escapes.
+-- signers, slots, third-party CPIs): a funded Core market `r` keeps its owner program, size, magic and risk config
+-- (`CfgEq`), and if each side had OI ≤ raw basis and OI·mark ≤ 1e23 at `g`, each side still has. No escapes.
 pub market-oi-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm.Trace.St) (rc : svm.Trace.Reach (perc.Global.world I P) g d) (r : ℕ)
   → (g.db r).owner ≡ I.core → length (g.db r).bytes ≡ MKT_SIZE → 0 < (g.db r).lamports
   → MktO (g.db r) (d.db r)
@@ -228,3 +245,9 @@ market-oi-trace I P g d rc r o l lp = go (svm.Trace.watch-reach (perc.Global.wor
     go : MktO (g.db r) (d.db r) ⊎ svm.Trace.reachHas rc NoEsc → MktO (g.db r) (d.db r)
     go (inl x) = x
     go (inr x) = absurd (no-esc rc x)
+
+-- ==== THE MARKET CONFIG CLAUSE (MarketCfg: maxFrontBps, MM / IM bps ≤ 10000, minMm ≤ 1e17), a genesis fact upstream
+-- init does not enforce (it requires only minMm > 0), holds at every later state: no ported op writes those fields
+abbrev pub MarketCfg : Account → Type 0
+MarketCfg a = (rd 2 a.bytes 6 ≤ 10000) × (rd 8 a.bytes 136 ≤ 10000) × (rd 8 a.bytes 128 ≤ 10000) × (rd 8 a.bytes 296 ≤ 100000000000000000)
+

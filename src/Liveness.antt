@@ -57,8 +57,12 @@ callee-W I P ix k amt so k9 d =
   let c10 : eqb (svm.Bytes.rd 1 W.ixd 0) 11 ≡ false = rw op (sel10 wo) in
   let c11 : eqb (svm.Bytes.rd 1 W.ixd 0) 23 ≡ false = rw op (sel11 wo) in
   let c12 : eqb (svm.Bytes.rd 1 W.ixd 0) 4 ≡ false = rw op (sel12 wo) in
-  rw (c1, c2, c11, c12, c5, c6, c7, c8, c9, c10, c3, c4) refl
+  let c13 : eqb (svm.Bytes.rd 1 W.ixd 0) 13 ≡ false = rw op (sel13 wo) in
+  rw (c1, c2, c11, c12, c5, c6, c7, c8, c9, c10, c13, c3, c4) refl
   where
+    sel13 : {n : ℕ} → (n ≡ 9) ⊎ (n ≡ 25) → eqb n 13 ≡ false
+    sel13 (inl e) = rw e refl
+    sel13 (inr e) = rw e refl
     sel12 : {n : ℕ} → (n ≡ 9) ⊎ (n ≡ 25) → eqb n 4 ≡ false
     sel12 (inl e) = rw e refl
     sel12 (inr e) = rw e refl
@@ -208,6 +212,7 @@ pub ins-withdraw-live : (I : perc.Global.Ids) (P : perc.Global.Params) (s : svm.
   → allOk (svm.Spl.tcChecks (cwTransfer (wCpi ix s.db) s.db) s.db) ≡ true
   → (key ix 8 ≡ key ix 9 → ⊥) → (key ix 8 ≡ ix.prog → ⊥) → 0 < (s.db (key ix 5)).lamports
   → (s' : svm.Trace.St) × svm.Trace.Step (perc.Global.world I P) s s' × (amount s'.db (key ix 5) ≡ amount s.db (key ix 5) + wPay ix s.db)
+    × ((post : Db) × ((perc.Global.world I P).run ix.prog ix s.db ≡ ok post) × (s'.db ≡ svm.Account.commit (std.List.◌++◌ ix.writable []) s.db post))
 unfolding fld
 ins-withdraw-live I P s ix pi k9 sl op so sg h1 h2 pos h4 h5 n89 n8p lp =
   let db = s.db in
@@ -237,4 +242,5 @@ ins-withdraw-live I P s ix pi k9 sl op so sg h1 h2 pos h4 h5 n89 n8p lp =
   let l5 : (ws.0 (key ix 5)).lamports ≡ 0 → ⊥ = λ z. let x = withdraw-lam cal ix db ws.0 ce ws.1 (key ix 5) in omega (z, x, lp) in
   ( record { db = svm.Account.commit (std.List.◌++◌ ix.writable []) db ws.0; slot = ix.slot }
   , st
-  , rw (svm.Account.commit-live _ db ws.0 (key ix 5) m5 l5) lk.0 )
+  , rw (svm.Account.commit-live _ db ws.0 (key ix 5) m5 l5) lk.0
+  , (ws.0, run, refl) )

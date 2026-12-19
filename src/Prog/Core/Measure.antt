@@ -1,0 +1,35 @@
+-- Build targets and measurements of Core in Prog: the plain compile (the shipped build):
+-- per-handler code sizes (instructions of the plain compile) and per-handler `wfP` (compile-ok's side
+-- condition; false for the handlers with an `invoke` until its compile-ok case lands).
+from Prim.Native.Nat use ℕ, suc, zero
+from native.List use length
+from std.List use List, [], ◌∷◌
+from svm.sBPF.Compile use cp
+from perc.Prog.Core.Main use core
+from perc.Prog.Core.Vault use depositPool, depositCollateral
+from perc.Prog.Core.Life use initPortfolio, startWindDown, resolveMarket, claimResolved, closeAccount, setPortfolioMatcher, sweepP
+-- byte list in chunks (the printer's stack limits one list's length)
+pub chunks : ℕ → ℕ → List ℕ → List (List ℕ)
+chunks n zero l = [ l ]
+chunks n (suc f) l = std.Bool.cond (native.Bool.leb (length l) n) [ l ] (native.List.take n l ∷ chunks n f (native.List.drop n l))
+
+pub sizes : List ℕ
+unfolding cp svm.sBPF.Compile.cv svm.sBPF.Compile.kaddr svm.sBPF.Compile.opc svm.sBPF.Compile.lgArg svm.sBPF.Compile.cpInvoke svm.sBPF.Compile.cpMetas svm.sBPF.Compile.cpData svm.sBPF.Compile.cpSeeds svm.sBPF.Compile.dataLen depositPool depositCollateral initPortfolio startWindDown resolveMarket claimResolved closeAccount setPortfolioMatcher svm.sBPF.Examples.seqs svm.sBPF.MulDivF.mulDivF svm.sBPF.MulDiv.mulDivP perc.Prog.Core.Common.keyIn perc.Prog.Core.Common.nonDups
+sizes = [ length (cp (depositPool 184 104)), length (cp depositCollateral), length (cp initPortfolio), length (cp startWindDown), length (cp resolveMarket), length (cp claimResolved), length (cp closeAccount), length (cp setPortfolioMatcher), length (cp sweepP) ]
+pub coreWf : std.Bool.Bool
+unfolding svm.sBPF.CorrectP.wfP svm.sBPF.Correct.wfV svm.sBPF.Correct.wfK svm.sBPF.CorrectP.assigns svm.sBPF.CorrectP.lgOk svm.sBPF.Correct.isW cp svm.sBPF.Compile.cv svm.sBPF.Compile.kaddr svm.sBPF.Compile.opc svm.sBPF.Compile.lgArg svm.sBPF.Compile.cpInvoke svm.sBPF.Compile.cpMetas svm.sBPF.Compile.cpData svm.sBPF.Compile.cpSeeds svm.sBPF.Compile.dataLen perc.Prog.Core.Main.core perc.Prog.Core.Refresh.refreshLeg perc.Prog.Core.Market.createMarket perc.Prog.Core.Oracle.updateOracle depositPool depositCollateral initPortfolio startWindDown resolveMarket claimResolved closeAccount setPortfolioMatcher svm.sBPF.Examples.seqs svm.sBPF.MulDivF.mulDivF svm.sBPF.MulDiv.mulDivP perc.Prog.Core.Common.keyIn perc.Prog.Core.Common.nonDups
+coreWf = svm.sBPF.CorrectP.wfP core
+pub wfs : List std.Bool.Bool
+unfolding svm.sBPF.CorrectP.wfP svm.sBPF.Correct.wfV svm.sBPF.Correct.wfK svm.sBPF.CorrectP.assigns svm.sBPF.CorrectP.lgOk svm.sBPF.Correct.isW cp svm.sBPF.Compile.cv svm.sBPF.Compile.kaddr svm.sBPF.Compile.opc svm.sBPF.Compile.lgArg perc.Prog.Core.Oracle.updateOracle depositPool depositCollateral initPortfolio startWindDown resolveMarket claimResolved closeAccount setPortfolioMatcher svm.sBPF.Examples.seqs svm.sBPF.MulDivF.mulDivF svm.sBPF.MulDiv.mulDivP perc.Prog.Core.Common.keyIn perc.Prog.Core.Common.nonDups
+wfs = [ svm.sBPF.CorrectP.wfP perc.Prog.Core.Oracle.updateOracle, svm.sBPF.CorrectP.wfP depositCollateral, svm.sBPF.CorrectP.wfP initPortfolio, svm.sBPF.CorrectP.wfP startWindDown, svm.sBPF.CorrectP.wfP resolveMarket, svm.sBPF.CorrectP.wfP claimResolved, svm.sBPF.CorrectP.wfP closeAccount, svm.sBPF.CorrectP.wfP setPortfolioMatcher ]
+
+pub tradeSizes : List ℕ
+tradeSizes = [ length (cp (perc.Prog.Core.Trade.tradeCore 2 4 (1 ∷ []))), length (cp (perc.Prog.Core.Trade.tradeNetted 2 4 (1 ∷ []))), length (cp perc.Prog.Core.Trade.trade), length (cp (perc.Prog.Core.Fresh.requireIm 2 (1 ∷ []))), length (cp (perc.Prog.Core.Kernel.settleLeg 0 1 2 std.Bool.false)) ]
+
+pub tradeOnly : svm.sBPF.Prog.Prog
+tradeOnly = svm.sBPF.Examples.seqs (std.List.◌++◌ perc.Prog.Core.Trade.tradeHead
+  ( svm.sBPF.Prog.set 60 (svm.sBPF.Prog.ixd 1 (svm.sBPF.Prog.lit 1)) ∷ svm.sBPF.Prog.set 62 (svm.sBPF.Prog.ixd 8 (svm.sBPF.Prog.lit 2))
+  ∷ svm.sBPF.Prog.ite (perc.Prog.Ins.vle (svm.sBPF.Prog.lit 18) svm.sBPF.Prog.ixlen) (svm.sBPF.Prog.set 63 (svm.sBPF.Prog.ixd 8 (svm.sBPF.Prog.lit 10))) (svm.sBPF.Prog.set 63 (svm.sBPF.Prog.lit 0))
+  ∷ svm.sBPF.Examples.req (perc.Prog.Ins.vle (svm.sBPF.Prog.loc 63) (svm.sBPF.Prog.lit 1000000000000)) 103
+  ∷ svm.sBPF.Prog.set 61 (svm.sBPF.Prog.lit 1)
+  ∷ perc.Prog.Core.Trade.tradeCore 2 4 (1 ∷ []) ∷ []))

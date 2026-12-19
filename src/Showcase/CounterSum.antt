@@ -1,5 +1,5 @@
 -- S06 counter conservation at TRACE scope: along any trace from g to d, a Core market's cumBadDebtPaid at d is
--- its value at g plus the sum, over the trace's Core op 12 Liquidate instructions of that market, of each one's
+-- its value at g plus the sum, over the trace's Core op 12 Liquidate / op 13 ClearDeadLeg instructions of that market, of each one's
 -- charge min(sf, buffer) computed from the instruction and its own pre-state (mod 2^64). The sum is a function
 -- of the executed history (`reachChg`), not a premise.
 from Prim.Native.Nat use suc, zero, ℕ, ◌+◌, ◌-◌, ◌<◌, ◌≤◌, ◌%◌
@@ -16,34 +16,51 @@ from perc.Solvency use bsplit
 from perc.Showcase.Counter use CR, LiqCharge, chgOf
 from svm.Trace use Kept
 
--- ==== MODULE CPIs NEVER ISSUE A CORE OP 12
+-- ==== MODULE CPIs ISSUE ONLY CORE CASH OPS (7 WithdrawCollateral, 8 / 24 deposits, 9 / 25 pool withdrawals)
+abbrev pub CashOp : ℕ → Type 0
+CashOp op = (op ≡ 7) ⊎ ((op ≡ 8) ⊎ ((op ≡ 9) ⊎ ((op ≡ 24) ⊎ (op ≡ 25))))
+
+pub cash-n : (op n : ℕ) → CashOp op → (n ≡ 7 → ⊥) → (n ≡ 8 → ⊥) → (n ≡ 9 → ⊥) → (n ≡ 24 → ⊥) → (n ≡ 25 → ⊥) → op ≡ n → ⊥
+cash-n op n (inl e) a b c d f x = a (sym x ∙ e)
+cash-n op n (inr (inl e)) a b c d f x = b (sym x ∙ e)
+cash-n op n (inr (inr (inl e))) a b c d f x = c (sym x ∙ e)
+cash-n op n (inr (inr (inr (inl e)))) a b c d f x = d (sym x ∙ e)
+cash-n op n (inr (inr (inr (inr e)))) a b c d f x = f (sym x ∙ e)
+
+pub cash-bk : (op : ℕ) → CashOp op → perc.Showcase.Counter.BkOp op ≡ true → ⊥
+cash-bk op (inl e) b = let z = rw e at b in absurd cc
+cash-bk op (inr (inl e)) b = let z = rw e at b in absurd cc
+cash-bk op (inr (inr (inl e))) b = let z = rw e at b in absurd cc
+cash-bk op (inr (inr (inr (inl e)))) b = let z = rw e at b in absurd cc
+cash-bk op (inr (inr (inr (inr e)))) b = let z = rw e at b in absurd cc
+
 abbrev pub CalleeN : (Db → Type 0) → (Ix → Db → svm.Account.Res Db) → ℕ → Type 0
-CalleeN I core p = (cix : Ix) (d d' : Db) → (rd 1 cix.ixd 0 ≡ 12 → ⊥) → svm.Cpi.invoke core p cix d ≡ ok d' → I d → I d'
+CalleeN I core p = (cix : Ix) (d d' : Db) → CashOp (rd 1 cix.ixd 0) → svm.Cpi.invoke core p cix d ≡ ok d' → I d → I d'
 
-pub dep-op : (k : ℕ) (ix : Ix) → rd 1 (perc.Ins.Module.depositCpi k ix).ixd 0 ≡ 12 → ⊥
+pub dep-op : (k : ℕ) (ix : Ix) → CashOp (rd 1 (perc.Ins.Module.depositCpi k ix).ixd 0)
 unfolding perc.Ins.Module.depositCpi perc.Ins.Module.depositOp
-dep-op k ix e = bsplit (eqb k 0)
+dep-op k ix = bsplit (eqb k 0)
   (λ t. let x = perc.Ins.Promises.coreIx-op ix (key ix 9) _ _ _ (perc.Ins.Module.depositOp k) (rd 8 ix.ixd 1) (unfold perc.Ins.Module.depositOp in rw t omega) in
-    let y : perc.Ins.Module.depositOp k ≡ 12 = sym x ∙ e in let z : 8 ≡ 12 = unfold perc.Ins.Module.depositOp in rw t at y in absurd cc)
+    let y : perc.Ins.Module.depositOp k ≡ 8 = unfold perc.Ins.Module.depositOp in rw t refl in inr (inl (x ∙ y)))
   (λ t. let x = perc.Ins.Promises.coreIx-op ix (key ix 9) _ _ _ (perc.Ins.Module.depositOp k) (rd 8 ix.ixd 1) (unfold perc.Ins.Module.depositOp in rw t omega) in
-    let y : perc.Ins.Module.depositOp k ≡ 12 = sym x ∙ e in let z : 24 ≡ 12 = unfold perc.Ins.Module.depositOp in rw t at y in absurd cc)
+    let y : perc.Ins.Module.depositOp k ≡ 24 = unfold perc.Ins.Module.depositOp in rw t refl in inr (inr (inr (inl (x ∙ y)))))
 
-pub wd-op : (k : ℕ) (ix : Ix) (amt : ℕ) → rd 1 (perc.Ins.Module.withdrawCpi k ix amt).ixd 0 ≡ 12 → ⊥
+pub wd-op : (k : ℕ) (ix : Ix) (amt : ℕ) → CashOp (rd 1 (perc.Ins.Module.withdrawCpi k ix amt).ixd 0)
 unfolding perc.Ins.Module.withdrawCpi perc.Ins.Module.withdrawOp
-wd-op k ix amt e = bsplit (eqb k 0)
+wd-op k ix amt = bsplit (eqb k 0)
   (λ t. let x = perc.Ins.Promises.coreIx-op ix (key ix 9) _ _ _ (perc.Ins.Module.withdrawOp k) amt (unfold perc.Ins.Module.withdrawOp in rw t omega) in
-    let y : perc.Ins.Module.withdrawOp k ≡ 12 = sym x ∙ e in let z : 9 ≡ 12 = unfold perc.Ins.Module.withdrawOp in rw t at y in absurd cc)
+    let y : perc.Ins.Module.withdrawOp k ≡ 9 = unfold perc.Ins.Module.withdrawOp in rw t refl in inr (inr (inl (x ∙ y))))
   (λ t. let x = perc.Ins.Promises.coreIx-op ix (key ix 9) _ _ _ (perc.Ins.Module.withdrawOp k) amt (unfold perc.Ins.Module.withdrawOp in rw t omega) in
-    let y : perc.Ins.Module.withdrawOp k ≡ 12 = sym x ∙ e in let z : 25 ≡ 12 = unfold perc.Ins.Module.withdrawOp in rw t at y in absurd cc)
+    let y : perc.Ins.Module.withdrawOp k ≡ 25 = unfold perc.Ins.Module.withdrawOp in rw t refl in inr (inr (inr (inr (x ∙ y)))))
 
-pub settle-op : (env : perc.Vault.Module.VaultEnv) (ix : Ix) (db : Db) (amt : ℕ) → rd 1 (perc.Vault.Module.settleCpi env ix db amt).ixd 0 ≡ 12 → ⊥
+pub settle-op : (env : perc.Vault.Module.VaultEnv) (ix : Ix) (db : Db) (amt : ℕ) → CashOp (rd 1 (perc.Vault.Module.settleCpi env ix db amt).ixd 0)
 unfolding perc.Vault.Module.settleCpi native.List.replicate
-settle-op env ix db amt e =
+settle-op env ix db amt =
   let x : rd 1 (svm.Bytes.wr 1 (svm.Bytes.wr 8 (native.List.replicate 9 0) 1 amt) 0 perc.Core.OP_WITHDRAW_COLLATERAL) 0 ≡ 7
     = svm.Bytes.rd-wr_same 1 _ 0 7 (rw (svm.Bytes.length-wr 8 (native.List.replicate 9 0) 1 amt) omega) omega in
-  let z : 7 ≡ 12 = sym x ∙ e in absurd cc
+  inl x
 
--- the module keeps-lemmas, with CPIs that are no op 12
+-- the module keeps-lemmas, with CPIs that are cash ops
 pub ins-keepsN : (I : Db → Type 0) (init core : Ix → Db → svm.Account.Res Db) (ix : Ix) (db post : Db)
   → perc.Global.LocalI I ix.prog → CalleeN I core ix.prog → (init ix db ≡ ok post → I db → I post)
   → perc.Ins.Module.dispatch init core ix db ≡ ok post → I db → I post
@@ -74,7 +91,7 @@ ins-keepsN I init core ix db post sk inv ki h a =
     go true false true o2 o3 o4 o5 hg = dep hg
     go true false false true o3 o4 o5 hg = wd hg
     go true false false false true o4 o5 hg = sk _ _ db post (unfold perc.Ins.Module.closeReceipt in hg) (λ c. (perc.Global.own-ins-close ix db c, perc.Global.lam-ins-close ix db c)) a
-    go true false false false false true o5 hg = sk _ _ db post (unfold perc.Ins.Module.requestWithdraw in hg) (λ c. (perc.Global.own-ins-request (perc.Ins.Module.kindOf ix db) ix db c, perc.Global.lam-ins-request (perc.Ins.Module.kindOf ix db) ix db)) a
+    go true false false false false true o5 hg = sk _ _ db post (unfold perc.Ins.Module.requestStep in (sym (perc.Prog.InsBridge.req-spec ix db) ∙ hg)) (λ c. (perc.Global.own-ins-request (perc.Ins.Module.kindOf ix db) ix db c, perc.Global.lam-ins-request (perc.Ins.Module.kindOf ix db) ix db)) a
     go true false false false false false true hg = sk _ _ db post (unfold perc.Ins.Module.cancel in hg) (λ c. (perc.Global.own-ins-cancel ix db c, perc.Global.lam-ins-cancel ix db)) a
     go true false false false false false false hg = absurd cc
 
@@ -108,9 +125,9 @@ vault-keepsN I env core ix db post sk inv h a =
     go false false false hg = absurd cc
 
 -- ==== ONE INSTRUCTION
--- its charge of market r: a Core op 12 of r charges chgOf (from the instruction and its own pre-state), else 0
+-- its charge of market r: a Core op 12 or 13 of r charges chgOf (from the instruction and its own pre-state), else 0
 unfoldable pub ixChg : ℕ → Ix → Db → ℕ → ℕ
-ixChg core ix db r = cond (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r) (chgOf ix db r) 0
+ixChg core ix db r = cond (eqb ix.prog core && perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r) (chgOf ix db r) 0
 
 -- what r stays: a funded Core account of a market's size
 abbrev pub MI : ℕ → Account → Type 0
@@ -131,29 +148,36 @@ pub liq-run : (fresh : Ix → Db → List (Bool × ℕ)) (mc : Ix → Db → svm
 unfolding perc.Global.coreRun perc.CoreAll.ownRun
 liq-run fresh mc ix db post op h = rw op at h
 
+pub clear-run : (fresh : Ix → Db → List (Bool × ℕ)) (mc : Ix → Db → svm.Account.Res Db) (ix : Ix) (db post : Db) → rd 1 ix.ixd 0 ≡ 13
+  → perc.Global.coreRun fresh mc ix db ≡ ok post → perc.CoreClear.clearDeadLeg ix db ≡ ok post
+unfolding perc.Global.coreRun perc.CoreAll.ownRun
+clear-run fresh mc ix db post op h = rw op at h
+
 pub core-sum : (core : ℕ) (fresh : Ix → Db → List (Bool × ℕ)) (mc : Ix → Db → svm.Account.Res Db) (ix : Ix) (db post : Db) (r : ℕ)
   → perc.Global.coreRun fresh mc ix db ≡ ok post → ix.prog ≡ core → (core ≡ svm.Spl.TOKEN_PROGRAM → ⊥) → (core ≡ svm.Spl.TOKEN_2022_PROGRAM → ⊥)
   → MI core (db r) → Cnt core ix db post r
 core-sum core fresh mc ix db post r h pc nt n22 m =
-  bsplit (eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r)
-    (λ b. let op : rd 1 ix.ixd 0 ≡ 12 = (eqb-eq-true_iff _ _).0 (grind_qf b) in
-      let rk : key ix 1 ≡ r = (eqb-eq-true_iff _ _).0 (grind_qf b) in
-      let L = perc.CoreLiqPost.liq-post ix db post op (liq-run fresh mc ix db post op h) in
-      let c = perc.Showcase.Counter.liq-charge core ix db post r L pc nt n22 m.0 m.1 rk in
+  bsplit (perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r)
+    (λ b. let rk : key ix 1 ≡ r = (eqb-eq-true_iff _ _).0 (grind_qf b) in
+      let c = bk (eqb (rd 1 ix.ixd 0) 12) refl (grind_qf b) rk in
       let pe : eqb ix.prog core ≡ true = rw pc (eqb-refl core) in
-      let t : (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r) ≡ true = grind_qf (b, pe) in
+      let t : (eqb ix.prog core && perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r) ≡ true = grind_qf (b, pe) in
       let ic : ixChg core ix db r ≡ chgOf ix db r = unfold ixChg in rw t refl in
       ((c.4 ∙ m.0, c.5 ∙ m.1, omega (m.2, c.6)), c.2 ∙ ap (λ x. (fld 8 db r 456 + x) % perc.CoreRefresh.U64) (sym ic)))
     (λ b. sel b (perc.Showcase.Counter.core-cr core fresh mc ix db post r h pc nt n22 m.0 m.1))
   where
-    sel : (eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r) ≡ false → CR (db r) (post r) ⊎ LiqCharge ix db post r → Cnt core ix db post r
+    bk : (x : Bool) → eqb (rd 1 ix.ixd 0) 12 ≡ x → perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) ≡ true → key ix 1 ≡ r → LiqCharge ix db post r
+    bk true e b rk = let op = (eqb-eq-true_iff _ _).0 e in
+      perc.Showcase.Counter.liq-charge core ix db post r (perc.CoreLiqPost.liq-post ix db post op (liq-run fresh mc ix db post op h)) pc nt n22 m.0 m.1 rk
+    bk false e b rk = let op : rd 1 ix.ixd 0 ≡ 13 = (eqb-eq-true_iff _ _).0 (grind_qf (b, e)) in
+      perc.Showcase.Counter.clear-charge ix db post r (perc.CoreClearPost.clear-post ix db post op (clear-run fresh mc ix db post op h)) m.1 rk
+    sel : (perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r) ≡ false → CR (db r) (post r) ⊎ LiqCharge ix db post r → Cnt core ix db post r
     sel b (inl c) =
-      let t : (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r) ≡ false = grind_qf b in
+      let t : (eqb ix.prog core && perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r) ≡ false = grind_qf b in
       cnt-kept core ix db post r m c (unfold ixChg in rw t refl)
     sel b (inr z) =
-      let y0 : eqb (rd 1 ix.ixd 0) 12 ≡ true = rw z.0 (eqb-refl 12) in
       let y1 : eqb (key ix 1) r ≡ true = rw z.1 (eqb-refl r) in
-      absurd (let w : false ≡ true = sym b ∙ rw (y0, y1) refl in cc)
+      absurd (let w : false ≡ true = sym b ∙ rw (z.0, y1) refl in cc)
 
 -- ==== MODULE INSTRUCTIONS: their CPIs into Core are no op 12, so they keep every market's counter
 abbrev pub Hold : ℕ → ℕ → ℕ → Db → Type 0
@@ -172,7 +196,7 @@ local-hold core p r c nc cs es d d' hs w a =
 pub callee-hold : (I : perc.Global.Ids) (P : perc.Global.Params) (me : ℕ) (outer : List ℕ) (r c : ℕ)
   → CalleeN (Hold I.core r c) (perc.Global.coreCallee I P me outer) me
 unfolding svm.Cpi.restrict perc.Global.base
-callee-hold I P me outer r c cix d d' n12 h a = go (perc.Global.callee-elim I P me outer cix d d' h)
+callee-hold I P me outer r c cix d d' cop h a = go (perc.Global.callee-elim I P me outer cix d d' h)
   where
     go : perc.Global.CoreCall I P me outer cix d d' ⊎ perc.Global.ThirdCall I P me outer cix d d' → Hold I.core r c d'
     go (inl cc0) =
@@ -181,7 +205,7 @@ callee-hold I P me outer r c cix d d' n12 h a = go (perc.Global.callee-elim I P 
       where
         pick : (p : Db) → CR (d r) (p r) ⊎ LiqCharge cix d p r → d' r ≡ cond (mem r cix.accs) (p r) (d r) → Hold I.core r c d'
         pick p (inl cp) e = hold-kept I.core r c d d' a (rw e (bsplit (mem r cix.accs) (λ m. rw m cp) (λ m. rw m (perc.Showcase.Counter.cr-pre.rf (d r)))))
-        pick p (inr z) e = absurd (n12 z.0)
+        pick p (inr z) e = absurd (cash-bk _ cop z.0)
     go (inr t) =
       let k = (svm.Trace.foreign-callee-ok (perc.Global.base I P) me outer P.fc cix d d' t.inv).0.others r (rw a.0.0 (perc.Global.core-mem I P)) in
       hold-kept I.core r c d d' a (kept-cr2 (d r) (d' r) k)
@@ -208,14 +232,14 @@ run-sum I P ix db post r m h a = go (eqb ix.prog I.core) (eqb ix.prog I.ins) ref
       let nc : ix.prog ≡ I.core → ⊥ = (eqb-eq-false_iff _ _).0 e in
       fromHold nc (ins-keepsN (Hold I.core r (fld 8 db r 456)) perc.Global.noInit (perc.Global.coreCallee I P I.ins ix.signers) ix db post
         (local-hold I.core ix.prog r (fld 8 db r 456) nc)
-        (λ cix d d' n12 hc j. callee-hold I P I.ins ix.signers r (fld 8 db r 456) cix d d' n12 (rw pi at hc) j)
+        (λ cix d d' cop hc j. callee-hold I P I.ins ix.signers r (fld 8 db r 456) cix d d' cop (rw pi at hc) j)
         (λ hi. absurd cc) h2 (a, refl))
     go false false e e2 h2 =
       let pv : ix.prog ≡ I.vault = (eqb-eq-true_iff _ _).0 (unfold mem in grind_qf (m, e, e2)) in
       let nc : ix.prog ≡ I.core → ⊥ = (eqb-eq-false_iff _ _).0 e in
       fromHold nc (vault-keepsN (Hold I.core r (fld 8 db r 456)) P.env (perc.Global.coreCallee I P I.vault ix.signers) ix db post
         (local-hold I.core ix.prog r (fld 8 db r 456) nc)
-        (λ cix d d' n12 hc j. callee-hold I P I.vault ix.signers r (fld 8 db r 456) cix d d' n12 (rw pv at hc) j)
+        (λ cix d d' cop hc j. callee-hold I P I.vault ix.signers r (fld 8 db r 456) cix d d' cop (rw pv at hc) j)
         h2 (a, refl))
 
 -- ==== THE HISTORY'S CHARGES: a function of the executed instructions and their own pre-states
@@ -280,8 +304,8 @@ reach-sum I P g d1 (svm.Trace.next {d = d0} rc0 st) r m =
 
 -- ==== TRACE THEOREM (S06 counter conservation): from ANY state g along ANY trace to d, a Core market r
 -- stays a funded Core account of a market's size, and its cumBadDebtPaid at d is its value at g plus the
--- history's charges of r (mod 2^64): the sum, over the trace's top-level Core op 12 Liquidate instructions of
--- r, of min(sf, buffer) at that instruction's own pre-state (module CPIs issue no op 12)
+-- history's charges of r (mod 2^64): the sum, over the trace's top-level Core op 12 / 13 instructions of
+-- r, of min(sf, buffer) at that instruction's own pre-state (module CPIs issue no op 12 or 13)
 pub counter-sum-trace : (I : perc.Global.Ids) (P : perc.Global.Params) (g d : svm.Trace.St) (rc : svm.Trace.Reach (perc.Global.world I P) g d) (r : ℕ)
   → (g.db r).owner ≡ I.core → length (g.db r).bytes ≡ MKT_SIZE → 0 < (g.db r).lamports
   → MI I.core (d.db r) × (fld 8 d.db r 456 ≡ (fld 8 g.db r 456 + reachChg rc I.core r) % perc.CoreRefresh.U64)
@@ -289,16 +313,7 @@ counter-sum-trace I P g d rc r o l lp = reach-sum I P g d rc r (o, l, lp)
 
 -- ==== THE HISTORY'S SHORTFALLS AND UNCOVERED DEBT (the same summands): charged + uncovered = genuine shortfall
 unfoldable pub ixSf : ℕ → Ix → Db → ℕ → ℕ
-ixSf core ix db r = cond (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r) (perc.Showcase.Charge.sfOf db (key ix 0) r (key ix 2) (perc.CoreLiq.jOf ix db)) 0
-
-unfoldable pub txSf : {w : svm.Trace.World} {slot : ℕ} {db post : Db} {ws : List ℕ} → svm.Trace.Tx w slot db post ws → ℕ → ℕ → ℕ
-txSf (svm.Trace.tnil) core r = 0
-txSf (svm.Trace.tours {db = d0} ix p e m s h fr t) core r = ixSf core ix d0 r + txSf t core r
-txSf (svm.Trace.tforeign {db = d0} ix p e m s f sp fr t) core r = txSf t core r
-
-unfoldable pub reachSf : {w : svm.Trace.World} {g d : svm.Trace.St} → svm.Trace.Reach w g d → ℕ → ℕ → ℕ
-reachSf (svm.Trace.here) core r = 0
-reachSf (svm.Trace.next rc (svm.Trace.step le t)) core r = reachSf rc core r + txSf t core r
+ixSf core ix db r = cond (eqb ix.prog core && perc.Showcase.Counter.BkOp (rd 1 ix.ixd 0) && eqb (key ix 1) r) (perc.Showcase.Charge.sfOf db (key ix 0) r (key ix 2) (perc.CoreLiq.jOf ix db)) 0
 
 -- the uncovered debt, per instruction (the shortfall its charge did not cover) and summed over the history
 -- (Lean's `sumUncovered`)
@@ -314,73 +329,3 @@ unfoldable pub reachUnc : {w : svm.Trace.World} {g d : svm.Trace.St} → svm.Tra
 reachUnc (svm.Trace.here) core r = 0
 reachUnc (svm.Trace.next rc (svm.Trace.step le t)) core r = reachUnc rc core r + txUnc t core r
 
--- every op-12 event of the history had its shortfall within the buffer
-unfoldable pub ixSuff : ℕ → Ix → Db → ℕ → Bool
-ixSuff core ix db r = cond (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r)
-  (leb (perc.Showcase.Charge.sfOf db (key ix 0) r (key ix 2) (perc.CoreLiq.jOf ix db)) (fld 8 db r 400)) true
-
-unfoldable pub txSuff : {w : svm.Trace.World} {slot : ℕ} {db post : Db} {ws : List ℕ} → svm.Trace.Tx w slot db post ws → ℕ → ℕ → Bool
-txSuff (svm.Trace.tnil) core r = true
-txSuff (svm.Trace.tours {db = d0} ix p e m s h fr t) core r = ixSuff core ix d0 r && txSuff t core r
-txSuff (svm.Trace.tforeign {db = d0} ix p e m s f sp fr t) core r = txSuff t core r
-
-unfoldable pub reachSuff : {w : svm.Trace.World} {g d : svm.Trace.St} → svm.Trace.Reach w g d → ℕ → ℕ → Bool
-reachSuff (svm.Trace.here) core r = true
-reachSuff (svm.Trace.next rc (svm.Trace.step le t)) core r = reachSuff rc core r && txSuff t core r
-
-pub ix-chg-le : (core : ℕ) (ix : Ix) (db : Db) (r : ℕ) → ixChg core ix db r ≤ ixSf core ix db r
-unfolding ixChg ixSf
-ix-chg-le core ix db r = perc.CoreRefresh.bsp (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r)
-  (λ e. rw e (unfold perc.CoreRefresh.mn in grind_qf))
-  (λ e. rw e omega)
-
-pub tx-chg-le : {w : svm.Trace.World} {slot : ℕ} {db post : Db} {ws : List ℕ} (t : svm.Trace.Tx w slot db post ws) (core r : ℕ) → txChg t core r ≤ txSf t core r
-unfolding txChg txSf
-tx-chg-le (svm.Trace.tnil) core r = omega
-tx-chg-le (svm.Trace.tours {db = d0} ix p e m s h fr t) core r = omega (ix-chg-le core ix d0 r, tx-chg-le t core r)
-tx-chg-le (svm.Trace.tforeign {db = d0} ix p e m s f sp fr t) core r = tx-chg-le t core r
-
--- the history's charges never exceed its genuine shortfalls
-pub reach-chg-le : {w : svm.Trace.World} {g d : svm.Trace.St} (rc : svm.Trace.Reach w g d) (core r : ℕ) → reachChg rc core r ≤ reachSf rc core r
-unfolding reachChg reachSf stepChg
-reach-chg-le (svm.Trace.here) core r = omega
-reach-chg-le (svm.Trace.next rc (svm.Trace.step le t)) core r = omega (reach-chg-le rc core r, tx-chg-le t core r)
-
--- charged + uncovered = genuine shortfall, summed instruction by instruction over the history (Lean's
--- ghostBadDebtPaid + sumUncovered = sumGenuineShortfalls)
-pub tx-conservation : {w : svm.Trace.World} {slot : ℕ} {db post : Db} {ws : List ℕ} (t : svm.Trace.Tx w slot db post ws) (core r : ℕ)
-  → txChg t core r + txUnc t core r ≡ txSf t core r
-unfolding txChg txUnc txSf ixUnc
-tx-conservation (svm.Trace.tnil) core r = refl
-tx-conservation (svm.Trace.tours {db = d0} ix p e m s h fr t) core r = omega (ix-chg-le core ix d0 r, tx-conservation t core r)
-tx-conservation (svm.Trace.tforeign {db = d0} ix p e m s f sp fr t) core r = tx-conservation t core r
-
-pub reach-conservation : {w : svm.Trace.World} {g d : svm.Trace.St} (rc : svm.Trace.Reach w g d) (core r : ℕ)
-  → reachChg rc core r + reachUnc rc core r ≡ reachSf rc core r
-unfolding reachChg reachUnc reachSf stepChg
-reach-conservation (svm.Trace.here) core r = refl
-reach-conservation (svm.Trace.next rc (svm.Trace.step le t)) core r = omega (reach-conservation rc core r, tx-conservation t core r)
-
--- when every op-12 event of the history had a sufficient buffer, the history's charges ARE its shortfalls
-pub ix-suff : (core : ℕ) (ix : Ix) (db : Db) (r : ℕ) → ixSuff core ix db r ≡ true → ixChg core ix db r ≡ ixSf core ix db r
-unfolding ixSuff ixChg ixSf
-ix-suff core ix db r h = perc.CoreRefresh.bsp (eqb ix.prog core && eqb (rd 1 ix.ixd 0) 12 && eqb (key ix 1) r)
-  (λ e. let h2 = rw e at h in rw e (unfold perc.CoreRefresh.mn in grind_qf h2))
-  (λ e. rw e refl)
-
-pub tx-suff : {w : svm.Trace.World} {slot : ℕ} {db post : Db} {ws : List ℕ} (t : svm.Trace.Tx w slot db post ws) (core r : ℕ)
-  → txSuff t core r ≡ true → txChg t core r ≡ txSf t core r
-unfolding txChg txSf txSuff
-tx-suff (svm.Trace.tnil) core r h = refl
-tx-suff (svm.Trace.tours {db = d0} ix p e m s hh fr t) core r h =
-  let a : ixSuff core ix d0 r ≡ true = grind_qf h in let b : txSuff t core r ≡ true = grind_qf h in
-  omega (ix-suff core ix d0 r a, tx-suff t core r b)
-tx-suff (svm.Trace.tforeign {db = d0} ix p e m s f sp fr t) core r h = tx-suff t core r h
-
-pub reach-suff : {w : svm.Trace.World} {g d : svm.Trace.St} (rc : svm.Trace.Reach w g d) (core r : ℕ)
-  → reachSuff rc core r ≡ true → reachChg rc core r ≡ reachSf rc core r
-unfolding reachChg reachSf reachSuff stepChg
-reach-suff (svm.Trace.here) core r h = refl
-reach-suff (svm.Trace.next rc (svm.Trace.step le t)) core r h =
-  let a : reachSuff rc core r ≡ true = grind_qf h in let b : txSuff t core r ≡ true = grind_qf h in
-  omega (reach-suff rc core r a, tx-suff t core r b)

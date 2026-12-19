@@ -146,5 +146,5 @@ lfx-w =
     val i (inr (inr e)) = rw e (omega lfx-vals.3)
 
 -- ==== the TRACE theorem along the trace
-pub nv-leg-trace : LegW 102 stL2.db
-nv-leg-trace = perc.LegTrace.leg-trace I4 P4 stL stL2 lfx-w lfx-reach
+pub nv-leg-exact : perc.LegTrace.ExactSums 102 stL2.db
+nv-leg-exact = perc.LegTrace.leg-exact-trace I4 P4 stL stL2 lfx-w lfx-reach

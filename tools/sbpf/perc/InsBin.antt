@@ -1,0 +1,33 @@
+-- For percolator-antt (e.g. src/Bin/Ins.antt): checks there with svm-antt >= 63d4c5f mounted as `svm` (verified --no-cache).
+-- percolator-antt's InsuranceModule ops 3/4/5 ARE the handlers that svm-antt's certified sBPF bytes run
+-- (perc.Prog.InsCert.ins-certified): the three handlers are svm.sBPF.InsSpec's by refl, and for op 3..5 the
+-- dispatcher is perc.Prog.InsBridge.insModel.
+from Prim.Native.Nat use ℕ, ◌≤◌
+from native.Bool use eqb-eq-false_iff
+from std.Bool use cond
+from std.Path use refl, ap, ◌≡◌, ◌∙◌
+from svm.Account use Ix, Db, Res
+
+pub cancel-same : perc.Ins.Module.cancel ≡ perc.Prog.InsSpec.cancel
+unfolding perc.Ins.Module.cancel perc.Prog.InsSpec.cancel perc.Ins.Module.cancelChecks perc.Prog.InsSpec.cancelChecks perc.Ins.Module.cancelEffects perc.Prog.InsSpec.cancelEffects perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len
+cancel-same = refl
+
+pub close-same : perc.Ins.Module.closeReceipt ≡ perc.Prog.InsSpec.closeReceipt
+unfolding perc.Ins.Module.closeReceipt perc.Prog.InsSpec.closeReceipt perc.Ins.Module.closeChecks perc.Prog.InsSpec.closeChecks perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len
+close-same = refl
+
+pub request-same : perc.Ins.Module.requestWithdraw ≡ perc.Prog.InsSpec.requestWithdraw
+unfolding perc.Ins.Module.requestWithdraw perc.Prog.InsSpec.requestWithdraw perc.Ins.Module.requestChecks perc.Prog.InsSpec.requestChecks perc.Ins.Module.requestEffects perc.Prog.InsSpec.requestEffects perc.Ins.Module.nonDup perc.Prog.InsSpec.nonDup perc.Ins.Module.len perc.Prog.InsSpec.len perc.Ins.Module.poolChecks perc.Prog.InsSpec.poolChecks perc.Ins.Module.receiptChecks perc.Prog.InsSpec.receiptChecks perc.Ins.Module.mktLoads perc.Prog.InsSpec.mktLoads perc.Ins.Module.liveMkt perc.Prog.InsSpec.liveMkt perc.Ins.Module.dNav perc.Prog.InsSpec.dNav perc.Ins.Module.reqNav perc.Prog.InsSpec.reqNav perc.Ins.Module.mulDivOk perc.Prog.InsSpec.mulDivOk perc.Ins.Module.kindOf perc.Prog.InsSpec.kindOf
+request-same = refl
+
+-- for op 3, 4, 5 (and any op above 5) the dispatcher is insModel, whatever InitPool / the Core are
+pub dispatch-ops345 : (init core : Ix → Db → Res Db) (ix : Ix) (db : Db) → 3 ≤ svm.Bytes.rd 1 ix.ixd 0
+  → perc.Ins.Module.dispatch init core ix db ≡ perc.Prog.InsBridge.insModel ix db
+unfolding perc.Ins.Module.dispatch perc.Prog.InsBridge.insModel
+dispatch-ops345 init core ix db h =
+  let op = svm.Bytes.rd 1 ix.ixd 0 in
+  rw (close-same, request-same, cancel-same)
+    (ap (λ c. cond (native.Bool.leb 1 (svm.Account.ixLen ix)) c (svm.Account.err 12884901888))
+      (svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 0) _ _ ((eqb-eq-false_iff op 0).1 (λ e. absurd omega))
+       ∙ svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 1) _ _ ((eqb-eq-false_iff op 1).1 (λ e. absurd omega))
+       ∙ svm.sBPF.MulDiv.cond-f (native.Bool.eqb op 2) _ _ ((eqb-eq-false_iff op 2).1 (λ e. absurd omega))))

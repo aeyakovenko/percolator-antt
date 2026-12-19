@@ -182,16 +182,6 @@ sumv-ge v db c (s ∷ ss) m = bsp (eqb c s)
   (λ e. rw ((eqb-eq-true_iff _ _).0 e) omega)
   (λ e. omega (sumv-ge v db c ss (grind_qf (m, e))))
 
--- an account whose slot flags read 0 holds nothing
-pub sums-off : (lo w : ℕ) (bs : List ℕ) (M s n : ℕ) → ((j : ℕ) → j < n → svm.Bytes.rd 1 bs (perc.CoreRefresh.legB j) ≡ 0)
-  → perc.LegSum.sumS lo w bs M s n ≡ 0
-unfolding perc.LegSum.sumS perc.LegSum.slotV perc.LegSum.slotOn
-sums-off lo w bs M s zero h = refl
-sums-off lo w bs M s (suc n) h = rw (sums-off lo w bs M s n (λ j hj. h j omega), h n omega) refl
-
-pub legI-zero : (i : ℕ) (d : Db) (F M : ℕ) → svm.Trace.zeros (d F).bytes ≡ true → legI i d F M ≡ 0
-legI-zero i d F M z = unfold legI perc.LegSum.legV in sums-off _ _ (d F).bytes M _ 8 (λ j hj. svm.Trace.rd-zeros-of 1 (d F).bytes _ z)
-
 -- ---- FRAMES: a step that keeps every Core portfolio's sums, every Core market's total and every Core portfolio
 -- as one (`Fwd`) keeps `LegRev`
 pub frame-rev-sf : (core i : ℕ) (d e : Db) → Back core d e → Fwd core d e

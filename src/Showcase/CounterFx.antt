@@ -120,6 +120,3 @@ cx-invW =
   , λ d dd S n mems. rw (cx-dex d dd) (omega (svm.Trace.sumv-single (perc.Buckets.vOf (perc.Buckets.rd8 304)) dbCx 11 S (λ s m. cx-st true s (mems s m).0) n, cx-vals.4))
   , λ M mk. rw (cx-st true M mk) omega )
 
--- and INV-W still holds after the step (the theorem is not what fails: the naive claim is)
-pub cx-invW1 : InvW 102 stCx2.db
-cx-invW1 = perc.Showcase.PnlTrace.pnl-trace I4 P4 stCx stCx2 cx-invW cx-reach

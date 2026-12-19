@@ -7,12 +7,8 @@ abbrev pub invalidInstructionData : ℕ
 invalidInstructionData = 0x300000000
 abbrev pub invalidAccountData : ℕ
 invalidAccountData = 0x400000000
-abbrev pub insufficientFundsE : ℕ
-insufficientFundsE = 0x600000000
 abbrev pub missingRequiredSignature : ℕ
 missingRequiredSignature = 0x800000000
-abbrev pub accountAlreadyInitialized : ℕ
-accountAlreadyInitialized = 0x900000000
 abbrev pub notEnoughAccountKeys : ℕ
 notEnoughAccountKeys = 0xb00000000
 abbrev pub illegalOwner : ℕ

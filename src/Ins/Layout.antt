@@ -10,12 +10,6 @@ abbrev pub MAGIC_CLOSED : ℕ
 MAGIC_CLOSED = 0x44454144
 abbrev pub DEAD_INS_SHARES : ℕ
 DEAD_INS_SHARES = 1000
-abbrev pub TAG_INS_POOL : ℕ
-TAG_INS_POOL = 0x6C6F6F705F736E69
-abbrev pub TAG_BUF_POOL : ℕ
-TAG_BUF_POOL = 0x6C6F6F705F667562
-abbrev pub MAX_COOLDOWN_SLOTS : ℕ
-MAX_COOLDOWN_SLOTS = 1512000
 
 -- IErr
 abbrev pub progMismatch : ℕ
@@ -30,10 +24,6 @@ abbrev pub poolMismatch : ℕ
 poolMismatch = 504
 abbrev pub cooldownActive : ℕ
 cooldownActive = 505
-abbrev pub authMismatch : ℕ
-authMismatch = 506
-abbrev pub pdaMismatch : ℕ
-pdaMismatch = 507
 abbrev pub poolWipedOut : ℕ
 poolWipedOut = 508
 abbrev pub sharesNonzero : ℕ
@@ -56,8 +46,6 @@ abbrev pub POOL_SIZE : ℕ
 POOL_SIZE = 168
 abbrev pub P_magic : ℕ
 P_magic = 0
-abbrev pub P_bump : ℕ
-P_bump = 4
 abbrev pub P_poolKind : ℕ
 P_poolKind = 5
 abbrev pub P_cooldownSlots : ℕ
