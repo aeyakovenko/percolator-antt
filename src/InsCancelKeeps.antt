@@ -1,0 +1,36 @@
+-- Cancelling an insurance exit touches only the queue state and restarts the risk clock: it never
+-- changes the receipt's shares, pool binding, or owner, and the receipt it acts on is a genuine,
+-- live insurance receipt owned by the caller's program.
+-- Op 5 is now the extraction of its Prog program (perc.Prog.Ins.cancelP): the writes come from
+-- cancel-effs, the owner and size tests from cancel-promise, the magic test is read off the same extraction.
+from Prim.Native.Nat use ◌≤◌
+from svm.Account use Db, Ix, key, fld, ok, allOk, nAccs
+from svm.Contract use fx, step-ok
+from native.Bool use eqb, eqb-eq-true_iff, leb-eq-true_iff
+from native.List use length
+from std.Bool use true
+from std.Path use refl, ◌≡◌
+from perc.Ins.Layout use R_shares, R_magic, R_pool, R_owner, MAGIC_INS_RECPT
+from perc.Ins.Module use cancel, cancelChecks, len, cancel-effs, cancel-promise, dup0, dup1
+
+cancel-magic : (ix : Ix) (db : Db) → allOk (cancelChecks ix db) ≡ true → eqb (fld 4 db (key ix 0) R_magic) MAGIC_INS_RECPT ≡ true
+unfolding cancelChecks perc.Prog.Ins.cancelP perc.Ins.Module.SPEC allOk len
+cancel-magic ix db h = let n2 : 2 ≤ nAccs ix = (leb-eq-true_iff 2 _).0 (grind_qf h) in
+  let d1 = dup1 ix n2 in let d0 = dup0 ix in
+  grind_qf (h, d1, d0)
+
+pub cancel-keeps-shares : (ix : Ix) (db db' : Db) → cancel ix db ≡ ok db' →
+    (fld 8 db' (key ix 0) R_shares ≡ fld 8 db (key ix 0) R_shares)
+  × (fld 32 db' (key ix 0) R_pool ≡ fld 32 db (key ix 0) R_pool)
+  × (fld 32 db' (key ix 0) R_owner ≡ fld 32 db (key ix 0) R_owner)
+  × ((db (key ix 0)).owner ≡ ix.prog) × (fld 4 db (key ix 0) R_magic ≡ MAGIC_INS_RECPT)
+unfolding cancel
+cancel-keeps-shares ix db db' h =
+  let q = step-ok _ _ db db' h in
+  let p = cancel-promise ix db q.0 in
+  let l : length (db (key ix 0)).bytes ≡ 136 = (eqb-eq-true_iff _ _).0 (unfold len in p.3) in
+  ( rw (← q.1) (rw (cancel-effs ix db) (simp (fx, l) refl))
+  , rw (← q.1) (rw (cancel-effs ix db) (simp (fx, l) refl))
+  , rw (← q.1) (rw (cancel-effs ix db) (simp (fx, l) refl))
+  , (eqb-eq-true_iff _ _).0 p.2
+  , (eqb-eq-true_iff _ _).0 (cancel-magic ix db q.0) )

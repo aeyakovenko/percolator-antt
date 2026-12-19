@@ -81,3 +81,7 @@ pub mod CoreAll
 pub mod Showcase
 pub mod Prog
 pub mod Bin
+pub mod InsRequestBinds
+pub mod InsCancelKeeps
+pub mod VaultCancelBinds
+pub mod InsCloseTomb
