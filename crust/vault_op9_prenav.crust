@@ -1,0 +1,196 @@
+// Offline model of the Vault Op 9 pre-NAV guards (AnTT `settleChecks1`).
+//
+// Reference: https://github.com/aeyakovenko/percolator-antt/blob/1c1f9414541822e4005f729cf5f044ca0394d94e/src/Vault/Module.antt#L141-L170
+//
+// The functions return the 1-based position of the first failed guard, or zero when
+// every guard passes. Positions follow the upstream list order:
+//    1  account count and instruction length
+//  2-12 accounts 0..10 are not duplicates of an earlier account
+// 13-15 accounts 0, 1, 2 are writable
+//   16  receipt key differs from owner key
+// 17-19 vault: owner program, size, magic
+// 20-22 vault binds percolator program and dex; token program is acceptable
+// 23-27 receipt: owner program, size, magic, vault binding, owner binding
+// 28-31 destination token account: owner program, size, state, owner
+//   32  dex account is long enough to read the quote mint
+//   33  destination mint equals the dex quote mint
+// 34-35 deposit slot plus lockup does not overflow, then has elapsed
+//   36  vault portfolio is long enough to read total IM
+//   37  portfolio has no IM, or the deposit was in an earlier slot
+//   38  a withdrawal is pending
+//   39  the withdrawal timer has elapsed
+//   40  the pending shares fit in the vault queue total
+//
+// Inputs are scalars. A 32-byte key or key field is represented by an identifier
+// that the adapter assigns so that two identifiers are equal exactly when the
+// 32-byte values are equal. Fields behind a size guard are zero when the account
+// is too short, as in the reference model. NAV, token CPI and effects are not
+// part of this model: nothing here depends on NAV.
+
+fn shape_guard(n_accs: u64, ix_len: u64, first_dup: u64, w0: bool, w1: bool,
+    w2: bool, key_receipt: u64, key_owner: u64) -> u64 {
+    if !(n_accs >= 11 && ix_len >= 1) { 1 } else {
+        if first_dup < 11 { 2 + first_dup } else {
+            if !w0 { 13 } else {
+                if !w1 { 14 } else {
+                    if !w2 { 15 } else {
+                        if key_receipt == key_owner { 16 } else { 0 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn vault_guard(prog: u64, v_owner: u64, v_len: u64, v_magic: u64,
+    v_perc: u64, key_perc: u64, v_dex: u64, key_dex: u64,
+    key_tok: u64, tok: u64, tok22: u64) -> u64 {
+    if v_owner != prog { 17 } else {
+        if v_len != 304 { 18 } else {
+            if v_magic != 1414288976 { 19 } else {
+                if key_perc != v_perc { 20 } else {
+                    if key_dex != v_dex { 21 } else {
+                        if !(key_tok == tok || key_tok == tok22) { 22 } else { 0 }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn receipt_guard(prog: u64, r_owner: u64, r_len: u64, r_magic: u64,
+    r_vault: u64, key_vault: u64, r_owner_field: u64, key_owner: u64) -> u64 {
+    if r_owner != prog { 23 } else {
+        if r_len != 152 { 24 } else {
+            if r_magic != 1380734544 { 25 } else {
+                if r_vault != key_vault { 26 } else {
+                    if r_owner_field != key_owner { 27 } else { 0 }
+                }
+            }
+        }
+    }
+}
+
+fn dest_guard(d_owner: u64, tok: u64, tok22: u64, d_len: u64, d_state: u64,
+    d_owner_field: u64, r_owner_field: u64) -> u64 {
+    if !(d_owner == tok || d_owner == tok22) { 28 } else {
+        if d_len < 165 { 29 } else {
+            if d_state != 1 { 30 } else {
+                if d_owner_field != r_owner_field { 31 } else { 0 }
+            }
+        }
+    }
+}
+
+fn timing_guard(dex_len: u64, d_mint: u64, dex_quote: u64, last_dep: u64,
+    lockup: u64, slot: u64, pfl_len: u64, pfl_total_im: u64, burn: u64,
+    unlock: u64, total_pending: u64) -> u64 {
+    if dex_len < 40 { 32 } else {
+        if d_mint != dex_quote { 33 } else {
+            if last_dep > U64_MAX - lockup { 34 } else {
+                if last_dep + lockup > slot { 35 } else {
+                    if pfl_len < 112 { 36 } else {
+                        if !(pfl_total_im == 0 || last_dep < slot) { 37 } else {
+                            if burn == 0 { 38 } else {
+                                if unlock > slot { 39 } else {
+                                    if burn > total_pending { 40 } else { 0 }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// First failed pre-NAV guard (1..40), or zero when all pass.
+fn pre_nav_guard(n_accs: u64, ix_len: u64, first_dup: u64, w0: bool, w1: bool,
+    w2: bool, key_receipt: u64, key_owner: u64, key_vault: u64, key_dex: u64,
+    key_tok: u64, key_perc: u64, prog: u64, tok: u64, tok22: u64,
+    v_owner: u64, v_len: u64, v_magic: u64, v_perc: u64, v_dex: u64,
+    v_lockup: u64, total_pending: u64,
+    r_owner: u64, r_len: u64, r_magic: u64, r_vault: u64, r_owner_field: u64,
+    last_dep: u64, unlock: u64, burn: u64,
+    d_owner: u64, d_len: u64, d_state: u64, d_owner_field: u64, d_mint: u64,
+    dex_len: u64, dex_quote: u64, pfl_len: u64, pfl_total_im: u64,
+    slot: u64) -> u64 {
+    let a = shape_guard(n_accs, ix_len, first_dup, w0, w1, w2, key_receipt, key_owner);
+    if a != 0 { a } else {
+        let b = vault_guard(prog, v_owner, v_len, v_magic, v_perc, key_perc,
+            v_dex, key_dex, key_tok, tok, tok22);
+        if b != 0 { b } else {
+            let c = receipt_guard(prog, r_owner, r_len, r_magic, r_vault,
+                key_vault, r_owner_field, key_owner);
+            if c != 0 { c } else {
+                let d = dest_guard(d_owner, tok, tok22, d_len, d_state,
+                    d_owner_field, r_owner_field);
+                if d != 0 { d } else {
+                    timing_guard(dex_len, d_mint, dex_quote, last_dep, v_lockup,
+                        slot, pfl_len, pfl_total_im, burn, unlock, total_pending)
+                }
+            }
+        }
+    }
+}
+
+// Numeric error of the guard returned by `pre_nav_guard`; zero means accepted.
+fn pre_nav_error(g: u64) -> u64 {
+    if g == 0 { 0 } else {
+        if g == 1 { 12884901888 } else {
+            if g <= 12 { 109 } else {
+                if g <= 15 { 17179869184 } else {
+                    if g == 16 { 109 } else {
+                        if g == 17 { 77309411328 } else {
+                            if g == 18 { 17179869184 } else {
+                                if g == 19 { 100 } else {
+                                    if g == 20 { 503 } else {
+                                        if g == 21 { 127 } else {
+                                            if g == 22 { 120 } else {
+                                                pre_nav_error_tail(g)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn pre_nav_error_tail(g: u64) -> u64 {
+    if g == 23 { 77309411328 } else {
+        if g == 24 { 17179869184 } else {
+            if g == 25 { 100 } else {
+                if g == 26 { 506 } else {
+                    if g == 27 { 111 } else {
+                        if g <= 30 { 505 } else {
+                            if g == 31 { 111 } else { pre_nav_error_timing(g) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn pre_nav_error_timing(g: u64) -> u64 {
+    if g == 32 { 21474836480 } else {
+        if g == 33 { 112 } else {
+            if g == 34 { 103079215104 } else {
+                if g == 35 { 501 } else {
+                    if g == 36 { 21474836480 } else {
+                        if g == 37 { 501 } else {
+                            if g == 38 { 512 } else {
+                                if g == 39 { 514 } else { 103079215104 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

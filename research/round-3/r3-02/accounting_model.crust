@@ -1,0 +1,296 @@
+// R3-02 offline withdrawal and reward accounting model.
+// Status: proposed research, not funded. Offline synthetic model; holds no tokens or SOL.
+// Not an audit, not production-ready, and makes no claim about live liquidity or full
+// Percolator correctness.
+//
+// Upstream context (read-only, no endorsement implied):
+// - aeyakovenko/percolator-lean main a09b1fb0ed76532309c7555b886f79dbfe9cc3af
+// - percolator-lean#437 (reward epoch payout shape -> Mode 1: pot_*)
+// - percolator-lean#443 (sequential share-burn insurance pool shape -> Mode 2: pool_*)
+// - muldiv_fits follows crust/ins_depwd.crust in this repository.
+//
+// All arithmetic is unsigned 64-bit integer math with built-in muldiv(a, b, d) computing
+// floor(a * b / d) with a 128-bit intermediate. No bitwise operators, arrays, or loops.
+
+// ---- Shared bitmask and overflow helpers (n <= 32) -------------------------------
+
+fn pow2(k: u64) -> u64 {
+    match k {
+        0 => 1,
+        1 => 2,
+        2 => 4,
+        3 => 8,
+        4 => 16,
+        5 => 32,
+        6 => 64,
+        7 => 128,
+        8 => 256,
+        9 => 512,
+        10 => 1024,
+        11 => 2048,
+        12 => 4096,
+        13 => 8192,
+        14 => 16384,
+        15 => 32768,
+        16 => 65536,
+        17 => 131072,
+        18 => 262144,
+        19 => 524288,
+        20 => 1048576,
+        21 => 2097152,
+        22 => 4194304,
+        23 => 8388608,
+        24 => 16777216,
+        25 => 33554432,
+        26 => 67108864,
+        27 => 134217728,
+        28 => 268435456,
+        29 => 536870912,
+        30 => 1073741824,
+        31 => 2147483648,
+        32 => 4294967296,
+        _ => 0,
+    }
+}
+
+fn has_bit(mask: u64, pid: u64) -> bool {
+    if pid < 32 { (mask / pow2(pid)) % 2 == 1 } else { false }
+}
+
+fn full_mask(n: u64) -> u64 {
+    if n >= 1 && n <= 32 { pow2(n) - 1 } else { 0 }
+}
+
+// floor(a * b / d) fits in u64 (d nonzero): matches crust/ins_depwd.crust.
+fn muldiv_fits(a: u64, b: u64, d: u64) -> bool {
+    let whole = a / d;
+    let part = muldiv(a % d, b, d);
+    if whole == 0 { true }
+    else if b > U64_MAX / whole { false }
+    else { whole * b <= U64_MAX - part }
+}
+
+fn muldiv_ok(a: u64, b: u64, d: u64) -> bool {
+    if d == 0 { false } else { muldiv_fits(a, b, d) }
+}
+
+// ---- Mode 1: Fixed-snapshot epoch reward pot (pot_*, synthetic #437 shape) -------
+// kind codes:
+//   1 = canonical fixed-snapshot floor payout (funded * weight / total_weight)
+//   2 = faulty F1: round-up payout (ceil; can exhaust pot cash early)
+//   3 = faulty F2: live cash_remaining basis instead of fixed funded snapshot
+//   4 = faulty F3: skips claimed_mask / unclaimed_weight tracking (double-claim)
+//   5 = faulty F4: narrow u64 intermediate check (rejects funded * weight > U64_MAX)
+//
+// error codes (0 = permitted):
+//   1 = unknown kind
+//   2 = epoch not settled
+//   3 = invalid n or pid
+//   4 = zero weight
+//   5 = already claimed
+//   6 = weight exceeds unclaimed_weight
+//   7 = arithmetic overflow / domain guard
+//   8 = pot cash shortfall
+//   9 = narrow u64 intermediate overflow (faulty F4)
+
+fn pot_entitlement(funded: u64, weight: u64, total_weight: u64) -> u64 {
+    muldiv(funded, weight, total_weight)
+}
+
+fn pot_cash_basis(kind: u64, funded: u64, cash_remaining: u64) -> u64 {
+    if kind == 3 { cash_remaining } else { funded }
+}
+
+fn pot_rem_nonzero(kind: u64, cash_basis: u64, weight: u64, total_weight: u64) -> bool {
+    if kind != 2 || total_weight == 0 || total_weight > 3000000000 { false }
+    else { ((cash_basis % total_weight) * (weight % total_weight)) % total_weight != 0 }
+}
+
+fn pot_step_error_math(kind: u64, weight: u64, funded: u64, total_weight: u64,
+    paid_total: u64, cash_remaining: u64) -> u64 {
+    let cash_basis = pot_cash_basis(kind, funded, cash_remaining);
+    if !muldiv_ok(cash_basis, weight, total_weight) { 7 }
+    else {
+        let q = muldiv(cash_basis, weight, total_weight);
+        let rem_nonzero = pot_rem_nonzero(kind, cash_basis, weight, total_weight);
+        if rem_nonzero && q == U64_MAX { 7 }
+        else {
+            let payout = if rem_nonzero { q + 1 } else { q };
+            if paid_total > U64_MAX - payout { 7 }
+            else if payout > cash_remaining { 8 }
+            else { 0 }
+        }
+    }
+}
+
+fn pot_step_error(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    if !(1 <= kind && kind <= 5) { 1 }
+    else if settled != 1 { 2 }
+    else if n == 0 || n > 32 || pid >= n { 3 }
+    else if total_weight == 0 || weight == 0 { 4 }
+    else if kind != 4 && has_bit(claimed_mask, pid) { 5 }
+    else if kind != 4 && weight > unclaimed_weight { 6 }
+    else if kind == 5 && funded > U64_MAX / weight { 9 }
+    else if kind == 2 && total_weight > 3000000000 { 7 }
+    else { pot_step_error_math(kind, weight, funded, total_weight, paid_total, cash_remaining) }
+}
+
+fn pot_step_payout(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    let err = pot_step_error(kind, pid, weight, settled, n, funded, total_weight,
+        paid_total, cash_remaining, unclaimed_weight, claimed_mask);
+    if err != 0 { 0 }
+    else {
+        let cash_basis = pot_cash_basis(kind, funded, cash_remaining);
+        let q = muldiv(cash_basis, weight, total_weight);
+        let rem_nonzero = pot_rem_nonzero(kind, cash_basis, weight, total_weight);
+        if rem_nonzero { q + 1 } else { q }
+    }
+}
+
+fn pot_next_paid_total(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    let err = pot_step_error(kind, pid, weight, settled, n, funded, total_weight,
+        paid_total, cash_remaining, unclaimed_weight, claimed_mask);
+    if err != 0 { paid_total }
+    else {
+        paid_total + pot_step_payout(kind, pid, weight, settled, n, funded, total_weight,
+            paid_total, cash_remaining, unclaimed_weight, claimed_mask)
+    }
+}
+
+fn pot_next_cash_remaining(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    let err = pot_step_error(kind, pid, weight, settled, n, funded, total_weight,
+        paid_total, cash_remaining, unclaimed_weight, claimed_mask);
+    if err != 0 { cash_remaining }
+    else {
+        cash_remaining - pot_step_payout(kind, pid, weight, settled, n, funded, total_weight,
+            paid_total, cash_remaining, unclaimed_weight, claimed_mask)
+    }
+}
+
+fn pot_next_unclaimed_weight(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    let err = pot_step_error(kind, pid, weight, settled, n, funded, total_weight,
+        paid_total, cash_remaining, unclaimed_weight, claimed_mask);
+    if err != 0 || kind == 4 { unclaimed_weight }
+    else { unclaimed_weight - weight }
+}
+
+fn pot_next_claimed_mask(kind: u64, pid: u64, weight: u64, settled: u64, n: u64,
+    funded: u64, total_weight: u64, paid_total: u64, cash_remaining: u64,
+    unclaimed_weight: u64, claimed_mask: u64) -> u64 {
+    let err = pot_step_error(kind, pid, weight, settled, n, funded, total_weight,
+        paid_total, cash_remaining, unclaimed_weight, claimed_mask);
+    if err != 0 || kind == 4 { claimed_mask }
+    else { claimed_mask + pow2(pid) }
+}
+
+fn pot_conservation_ok(funded: u64, total_weight: u64, paid_total: u64,
+    cash_remaining: u64, unclaimed_weight: u64) -> bool {
+    paid_total <= funded && cash_remaining == funded - paid_total && unclaimed_weight <= total_weight
+}
+
+fn pot_completed(n: u64, claimed_mask: u64, unclaimed_weight: u64) -> bool {
+    n >= 1 && n <= 32 && claimed_mask == full_mask(n) && unclaimed_weight == 0
+}
+
+// ---- Mode 2: Sequential share-burn withdrawal pool (pool_*, synthetic #443 shape) -
+// error codes (0 = permitted):
+//   3 = invalid n or pid
+//   4 = zero shares or denominator
+//   5 = already exited
+//   6 = shares exceeds shares_remaining
+//   7 = arithmetic overflow
+//   8 = pool cash shortfall
+
+fn pool_leave_first_floor(initial_cash: u64, shares: u64, initial_shares: u64) -> u64 {
+    muldiv(initial_cash, shares, initial_shares)
+}
+
+fn pool_burn_payout(cash_remaining: u64, shares: u64, shares_remaining: u64) -> u64 {
+    muldiv(cash_remaining, shares, shares_remaining)
+}
+
+fn pool_step_error(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    if n == 0 || n > 32 || pid >= n { 3 }
+    else if shares == 0 || shares_remaining == 0 || initial_shares == 0 { 4 }
+    else if has_bit(exited_mask, pid) { 5 }
+    else if shares > shares_remaining { 6 }
+    else if !muldiv_ok(cash_remaining, shares, shares_remaining) { 7 }
+    else {
+        let payout = muldiv(cash_remaining, shares, shares_remaining);
+        if paid_total > U64_MAX - payout { 7 }
+        else if payout > cash_remaining { 8 }
+        else { 0 }
+    }
+}
+
+fn pool_step_payout(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    let err = pool_step_error(pid, shares, n, initial_cash, initial_shares,
+        paid_total, cash_remaining, shares_remaining, exited_mask);
+    if err != 0 { 0 }
+    else { muldiv(cash_remaining, shares, shares_remaining) }
+}
+
+fn pool_next_paid_total(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    let err = pool_step_error(pid, shares, n, initial_cash, initial_shares,
+        paid_total, cash_remaining, shares_remaining, exited_mask);
+    if err != 0 { paid_total }
+    else {
+        paid_total + pool_step_payout(pid, shares, n, initial_cash, initial_shares,
+            paid_total, cash_remaining, shares_remaining, exited_mask)
+    }
+}
+
+fn pool_next_cash_remaining(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    let err = pool_step_error(pid, shares, n, initial_cash, initial_shares,
+        paid_total, cash_remaining, shares_remaining, exited_mask);
+    if err != 0 { cash_remaining }
+    else {
+        cash_remaining - pool_step_payout(pid, shares, n, initial_cash, initial_shares,
+            paid_total, cash_remaining, shares_remaining, exited_mask)
+    }
+}
+
+fn pool_next_shares_remaining(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    let err = pool_step_error(pid, shares, n, initial_cash, initial_shares,
+        paid_total, cash_remaining, shares_remaining, exited_mask);
+    if err != 0 { shares_remaining }
+    else { shares_remaining - shares }
+}
+
+fn pool_next_exited_mask(pid: u64, shares: u64, n: u64, initial_cash: u64,
+    initial_shares: u64, paid_total: u64, cash_remaining: u64,
+    shares_remaining: u64, exited_mask: u64) -> u64 {
+    let err = pool_step_error(pid, shares, n, initial_cash, initial_shares,
+        paid_total, cash_remaining, shares_remaining, exited_mask);
+    if err != 0 { exited_mask }
+    else { exited_mask + pow2(pid) }
+}
+
+fn pool_conservation_ok(initial_cash: u64, initial_shares: u64, paid_total: u64,
+    cash_remaining: u64, shares_remaining: u64) -> bool {
+    paid_total <= initial_cash && cash_remaining == initial_cash - paid_total && shares_remaining <= initial_shares
+}
+
+fn pool_completed(n: u64, exited_mask: u64, shares_remaining: u64, cash_remaining: u64) -> bool {
+    n >= 1 && n <= 32 && exited_mask == full_mask(n) && shares_remaining == 0 && cash_remaining == 0
+}

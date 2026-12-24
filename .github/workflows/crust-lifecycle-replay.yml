@@ -1,0 +1,63 @@
+name: Crust compiled lifecycle replay (opt-in)
+# Rebuilds the pinned Percolator programs (about an hour when uncached) and replays the vault
+# withdrawal lifecycle against them. Runs only on request: add the label "lifecycle-replay" to a
+# pull request, or dispatch it by hand once this file is on the default branch.
+on:
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lifecycle:
+    if: >-
+      github.repository == 'Solizardking/percolator-crust' &&
+      (github.event_name == 'workflow_dispatch' || github.event.label.name == 'lifecycle-replay')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Solizardking/Crust
+          ref: d435a917441abc7323a6ace64787cc5f73b56006
+          path: .ci-crust
+          persist-credentials: false
+      # The replay checks both SHA-256 digests itself, so a bad cache entry fails the job.
+      - id: elfs
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: ${{ runner.temp }}/elfs
+          key: percolator-elfs-${{ hashFiles('crust/build_percolator_elfs.sh') }}
+      - name: Build the pinned reference programs
+        if: steps.elfs.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          curl -fsSL -o elan.tgz https://github.com/leanprover/elan/releases/download/v4.5.0/elan-x86_64-unknown-linux-gnu.tar.gz
+          echo "797beeb1244d07a6887942f85b32b5c03339c5a69adbb24ffa6ca747eb6bd5e4  elan.tgz" | sha256sum -c
+          tar xzf elan.tgz
+          ./elan-init -y --default-toolchain none
+          export PATH="$HOME/.elan/bin:$PATH"
+          bash "$GITHUB_WORKSPACE/crust/build_percolator_elfs.sh" "$RUNNER_TEMP/percolator-lean"
+          mkdir -p elfs
+          cp percolator-lean/build/percolator_vault.so percolator-lean/build/percolator.so elfs/
+      - run: pip install solders==0.29.0
+      - name: Replay the lifecycle and require the committed receipt
+        run: |
+          set -euo pipefail
+          python3 crust/replay_lifecycle.py --crust-home .ci-crust --elf-dir "$RUNNER_TEMP/elfs" > "$RUNNER_TEMP/lifecycle.json"
+          cmp crust/lifecycle-replay-receipt.json "$RUNNER_TEMP/lifecycle.json"
+      - name: Require the programs to refute edited Crust rules
+        run: python3 crust/replay_lifecycle.py --crust-home .ci-crust --elf-dir "$RUNNER_TEMP/elfs" --mutants
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: crust-lifecycle-replay
+          path: ${{ runner.temp }}/lifecycle.json
+          if-no-files-found: warn
+          retention-days: 14

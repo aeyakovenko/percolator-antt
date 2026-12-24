@@ -1,0 +1,36 @@
+name: Percolator Fixture Digest Check
+description: >-
+  Run the read-only fixture digest checks: regenerate the expected ABI fixture
+  content in memory and compare SHA-256 digests, verify the Vault Op 9 shared
+  fixture, and verify SHA256SUMS. Never writes or regenerates fixture files.
+  Checks model/output fixture agreement only; no claim about deployed bytecode.
+author: Solizardking
+branding:
+  icon: shield
+  color: purple
+inputs:
+  python-version:
+    description: Python version to set up for the check scripts.
+    required: false
+    default: '3.x'
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+    - name: ABI fixture digest check (read-only)
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 tools/gen_abi.py --check
+    - name: Vault Op 9 fixture check (read-only)
+      shell: bash
+      run: |
+        set -euo pipefail
+        python3 tools/check_op9_fixture.py --check
+    - name: Fixture SHA256SUMS verification
+      shell: bash
+      run: |
+        set -euo pipefail
+        sha256sum -c tools/fixtures/SHA256SUMS

@@ -1,0 +1,168 @@
+{
+  "schema": "percolator/crust-ins-receipt-model/v1",
+  "scope": "InsuranceModule Ops 3, 4 and 5 and the dispatch byte over recorded Abi.antt literals",
+  "crust_checkout_pin_verified": true,
+  "crust_pin": "d435a917441abc7323a6ace64787cc5f73b56006",
+  "reference_commit": "1c1f9414541822e4005f729cf5f044ca0394d94e",
+  "reference_functions": [
+    "closeL",
+    "cancelL",
+    "requestL",
+    "insL"
+  ],
+  "abi_sha256": "faee228aca584a5006a84e7d261e232c62c22adcc94eeb473eaf5c5e69d0d58d",
+  "source_sha256": {
+    "ins_receipt.crust": "c4d0addc324e75aef63db99de2165cb0b7e64a7ba283bf5ef3a6cc8ce1b9d34f"
+  },
+  "generated_python_sha256": "158579a136bd97b18361d6430927f9fa18cec723cd6e8a11859d6a9b401e9dc7",
+  "constants_traced": {
+    "E_ACCDATA": "src/Prog/Ins.antt:22",
+    "E_ALIAS": "src/Prog/Ins.antt:38",
+    "E_FUNDS": "src/Prog/Ins.antt:36",
+    "E_INSTR": "src/Prog/Ins.antt:44",
+    "E_IXDATA": "src/Prog/Ins.antt:20",
+    "E_KEYS": "src/Prog/Ins.antt:26",
+    "E_MAGIC": "src/Prog/Ins.antt:32",
+    "E_MKTMM": "src/Prog/Ins.antt:46",
+    "E_NONZERO": "src/Prog/Ins.antt:42",
+    "E_OVERFLOW": "src/Prog/Ins.antt:30",
+    "E_OWNER": "src/Prog/Ins.antt:28",
+    "E_OWNERMM": "src/Prog/Ins.antt:40",
+    "E_PARAMS": "src/Prog/Ins.antt:34",
+    "E_PENDING": "src/Prog/Ins.antt:52",
+    "E_POOLMM": "src/Prog/Ins.antt:48",
+    "E_SHARES": "src/Prog/Ins.antt:50",
+    "E_SIG": "src/Prog/Ins.antt:24",
+    "MAGIC_CLOSED": "src/Ins/Layout.antt:10, src/Prog/Ins.antt:60",
+    "MAGIC_INS_POOL": "src/Ins/Layout.antt:6, src/Prog/Ins.antt:56",
+    "MAGIC_INS_RECPT": "src/Ins/Layout.antt:8, src/Prog/Ins.antt:58",
+    "MAGIC_MARKET": "src/Core.antt:9, src/Prog/Ins.antt:62",
+    "MKT_SIZE": "src/Core.antt:18",
+    "M_buffer": "src/Core.antt:36",
+    "M_insFronted": "src/Core.antt:32",
+    "M_insurance": "src/Core.antt:30",
+    "M_magic": "src/Core.antt:20",
+    "M_marketId": "src/Core.antt:26",
+    "POOL_SIZE": "src/Ins/Layout.antt:46",
+    "P_market": "src/Ins/Layout.antt:60",
+    "P_marketId": "src/Ins/Layout.antt:66",
+    "P_percolatorProg": "src/Ins/Layout.antt:56",
+    "P_poolKind": "src/Ins/Layout.antt:50",
+    "P_totalShares": "src/Ins/Layout.antt:54",
+    "P_withdrawDelaySlots": "src/Ins/Layout.antt:64",
+    "REC_SIZE": "src/Ins/Layout.antt:70",
+    "R_exitCap": "src/Ins/Layout.antt:92",
+    "R_magic": "src/Ins/Layout.antt:72",
+    "R_owner": "src/Ins/Layout.antt:80",
+    "R_pending": "src/Ins/Layout.antt:84",
+    "R_pool": "src/Ins/Layout.antt:78",
+    "R_requestSlot": "src/Ins/Layout.antt:90",
+    "R_shares": "src/Ins/Layout.antt:76",
+    "R_startSlot": "src/Ins/Layout.antt:88",
+    "R_unlock": "src/Ins/Layout.antt:86"
+  },
+  "oracle": "literal transcription of closeL, cancelL, requestL and insL over account maps",
+  "not_covered": [
+    "Op 0 InitPool",
+    "Op 1 Deposit",
+    "Op 2 Withdraw",
+    "executable receipts",
+    "account ownership beyond the program-owner checks",
+    "PDA derivation"
+  ],
+  "checks": {
+    "recorded_fixtures": {
+      "fx-ins-close": {
+        "account": 1,
+        "bytes_sha256": "38091b4bb57367a4b8e59c58406faa513512897b30ee1b4e5dd1508ced76c79e",
+        "matched": true
+      },
+      "fx-ins-cancel": {
+        "account": 1,
+        "bytes_sha256": "6879128d7ac9284ffd5af6a7f56733baa9e21fc3be33d172a11cd47d5e4f483a",
+        "matched": true
+      },
+      "fx-ins-request": {
+        "account": 1,
+        "bytes_sha256": "2da993ca5beb6cba2d7b981fc56ab01a058e698256408a7e2c3c69ad3e8cfded",
+        "matched": true
+      },
+      "fx-ins-close-rent": {
+        "account": 2,
+        "lamports": 1001837440,
+        "matched": true
+      },
+      "fx-ins-close-nonempty": {
+        "code": 509,
+        "matched": true
+      },
+      "fx-ins-request-busy": {
+        "code": 514,
+        "matched": true
+      }
+    },
+    "ordered_failure_cases": {
+      "close": 240,
+      "cancel": 156,
+      "request": 1482
+    },
+    "ordered_outcomes": {
+      "cancel:100": 4,
+      "cancel:109": 16,
+      "cancel:111": 2,
+      "cancel:123": 44,
+      "cancel:12884901888": 22,
+      "cancel:17179869184": 28,
+      "cancel:34359738368": 12,
+      "cancel:47244640256": 18,
+      "cancel:77309411328": 10,
+      "close:100": 8,
+      "close:103079215104": 2,
+      "close:109": 22,
+      "close:111": 6,
+      "close:123": 56,
+      "close:12884901888": 28,
+      "close:17179869184": 60,
+      "close:34359738368": 16,
+      "close:47244640256": 24,
+      "close:509": 4,
+      "close:77309411328": 14,
+      "request:100": 92,
+      "request:103": 72,
+      "request:103079215104": 36,
+      "request:108": 33,
+      "request:109": 191,
+      "request:111": 38,
+      "request:119": 29,
+      "request:123": 144,
+      "request:12884901888": 130,
+      "request:17179869184": 199,
+      "request:34359738368": 56,
+      "request:47244640256": 138,
+      "request:502": 33,
+      "request:504": 40,
+      "request:514": 26,
+      "request:77309411328": 102,
+      "request:ok": 123
+    },
+    "random_lifecycles": 400,
+    "random_steps": 1827,
+    "random_outcomes": {
+      "cancel:100": 106,
+      "cancel:ok": 358,
+      "close:100": 118,
+      "close:509": 158,
+      "close:ok": 185,
+      "request:100": 199,
+      "request:103": 97,
+      "request:108": 138,
+      "request:514": 149,
+      "request:ok": 319
+    },
+    "muldiv_fit_cases": 2008
+  },
+  "upstream_executable_replayed": false,
+  "core_program_executed": false,
+  "sbf_executed": false,
+  "deployed": false
+}

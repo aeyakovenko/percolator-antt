@@ -1,2 +1,9 @@
 .antt-cache/
 *.olean
+
+# Python replay cache
+__pycache__/
+*.py[cod]
+
+# Crust and Anton, fetched by crust/evidence_check.py
+.evidence/

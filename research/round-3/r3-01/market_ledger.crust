@@ -1,0 +1,45 @@
+// R3-01 single-program evidence, program B: the synthetic market ledger.
+// Status: proposed research, not funded. Offline synthetic model; holds no tokens or SOL.
+//
+// The market keeps its own copy of the issued total (seen_issued). Alone it can only
+// state held <= seen_issued.
+program r3_market_ledger;
+
+account Market {
+    held: u64,
+    seen_issued: u64,
+
+    always held <= seen_issued;
+}
+
+instruction create(market: new Market) {
+    market.held = 0;
+    market.seen_issued = 0;
+}
+
+instruction note_deposit(market: mut Market, amount: u64) {
+    require amount > 0;
+    market.seen_issued = market.seen_issued + amount;
+    ensure market.held == old(market.held);
+}
+
+instruction note_withdraw(market: mut Market, amount: u64) {
+    require amount > 0;
+    require amount <= market.seen_issued - market.held;
+    market.seen_issued = market.seen_issued - amount;
+    ensure market.held == old(market.held);
+}
+
+instruction receive_from_pool(market: mut Market, amount: u64) {
+    require amount > 0;
+    require amount <= market.seen_issued - market.held;
+    market.held = market.held + amount;
+    ensure market.seen_issued == old(market.seen_issued);
+}
+
+instruction return_to_pool(market: mut Market, amount: u64) {
+    require amount > 0;
+    require amount <= market.held;
+    market.held = market.held - amount;
+    ensure market.seen_issued == old(market.seen_issued);
+}

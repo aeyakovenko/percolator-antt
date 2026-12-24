@@ -1,0 +1,62 @@
+name: Crust model parity
+on:
+  pull_request:
+    paths:
+      - 'crust/**'
+      - 'tools/fixtures/op9/**'
+      - 'shared-fixtures/**'
+      - 'src/Vault/**'
+      - 'src/Ins/**'
+      - 'src/Prog/**'
+      - 'src/Abi.antt'
+      - 'src/Core.antt'
+      - 'src/CoreOps.antt'
+      - 'src/Errors.antt'
+      - '.github/workflows/crust-model-parity.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  vault-op9:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Solizardking/Crust
+          ref: d435a917441abc7323a6ace64787cc5f73b56006
+          path: .ci-crust
+          persist-credentials: false
+      - name: Verify all checked-in Vault and insurance receipts
+        run: python3 crust/verify_op9_receipts.py --crust-home .ci-crust --out-dir "$RUNNER_TEMP/op9-receipts"
+      - name: Require the replay to refuse edited pre-NAV models
+        run: python3 crust/mutants_op9_prenav.py --crust-home .ci-crust
+      - name: Require the replay to refuse edited tail models
+        run: python3 crust/replay_op9_tail.py --crust-home .ci-crust --mutants
+      - name: Require the replay to refuse edited Ops 5 and 6 models
+        run: python3 crust/replay_op56.py --crust-home .ci-crust --mutants > /dev/null
+      - name: Require the replay to refuse edited insurance receipt models
+        run: python3 crust/replay_ins_receipt.py --crust-home .ci-crust --mutants > /dev/null
+      - name: Require the replay to refuse edited insurance deposit and withdraw models
+        run: python3 crust/replay_ins_depwd.py --crust-home .ci-crust --mutants > /dev/null
+      - name: Require the replay to refuse edited linked Core and token models
+        run: python3 crust/replay_core_linked.py --crust-home .ci-crust --mutants > /dev/null
+      - name: Check the shared Rattle AMM swap fixture (stdlib reference)
+        run: python3 -I -B shared-fixtures/rattle-amm-swap/verify.py
+      - name: Replay the shared Rattle AMM swap fixture in Crust
+        run: |
+          python3 crust/replay_amm_swap.py --crust-home .ci-crust > "$RUNNER_TEMP/amm-swap.json"
+          cmp crust/amm-swap-model-receipt.json "$RUNNER_TEMP/amm-swap.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: crust-op9-model-parity
+          path: |
+            ${{ runner.temp }}/op9-receipts/*.json
+            ${{ runner.temp }}/amm-swap.json
+          if-no-files-found: error
+          retention-days: 14

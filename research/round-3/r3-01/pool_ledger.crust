@@ -1,0 +1,51 @@
+// R3-01 single-program evidence, program A: the synthetic pool ledger.
+// Status: proposed research, not funded. Offline synthetic model; holds no tokens or SOL.
+//
+// The pool can only state rules about its own fields. It cannot name the market's
+// fields, so the strongest rule it can keep alone is cash <= issued.
+program r3_pool_ledger;
+
+account Pool {
+    cash: u64,
+    issued: u64,
+
+    always cash <= issued;
+}
+
+instruction create(pool: new Pool) {
+    pool.cash = 0;
+    pool.issued = 0;
+}
+
+instruction deposit(pool: mut Pool, amount: u64) {
+    require amount > 0;
+    pool.cash = pool.cash + amount;
+    pool.issued = pool.issued + amount;
+    ensure pool.cash == old(pool.cash) + amount;
+    ensure pool.issued == old(pool.issued) + amount;
+}
+
+instruction withdraw(pool: mut Pool, amount: u64) {
+    require amount > 0;
+    require amount <= pool.cash;
+    pool.cash = pool.cash - amount;
+    pool.issued = pool.issued - amount;
+    ensure old(pool.cash) - pool.cash == amount;
+}
+
+// Lend to the paired market: cash leaves the pool, the issued total stays.
+instruction lend_to_market(pool: mut Pool, amount: u64) {
+    require amount > 0;
+    require amount <= pool.cash;
+    pool.cash = pool.cash - amount;
+    ensure pool.issued == old(pool.issued);
+}
+
+// Units come back from the paired market.
+instruction receive_from_market(pool: mut Pool, amount: u64) {
+    require amount > 0;
+    // The pool cannot see the market, so it refuses more than its own books say is outside.
+    require amount <= pool.issued - pool.cash;
+    pool.cash = pool.cash + amount;
+    ensure pool.issued == old(pool.issued);
+}

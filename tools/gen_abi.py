@@ -3,8 +3,10 @@
 percolator TypeScript client (tools/ts_ix.json, from tools/ts_ix.ts) against accounts laid out here
 with Python's struct at the offsets of percolator-lean (InsuranceModule.lean InsPoolOff/InsRecOff,
 PercolatorVault.lean PvOff/PvRecOff, Layout.lean MktOff), and compare the post-state bytes with the
-bytes this script computes by following the Lean handler code. Nothing here comes from the AnTT text."""
-import json, struct, os
+bytes this script computes by following the Lean handler code. Nothing here comes from the AnTT text.
+With --check, nothing is written: the expected content is regenerated in memory and its SHA-256
+digest is compared with the on-disk src/Abi.antt (exit 0 match / 1 stale-or-missing / 2 error)."""
+import json, struct, os, hashlib, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 ix = {x["name"]: x for x in json.load(open(os.path.join(HERE, "ts_ix.json")))}
 
@@ -206,7 +208,12 @@ out += [ixlit("ixClose", ix["insCloseReceipt"]), insdb("dbClose", rc),
 VP = 101
 AUTH = int(ix["pvSettleMaturedWithdraw"]["keys"][6]["key"])
 def vault(total=50_000, tpend=2_500):
-    b = buf(304); u32(b, 0, 0x544C5650); u8(b, 4, 254); u8(b, 5, 1); key(b, 8, PERC); key(b, 40, 24); key(b, 72, 25)
+    # pdaBump (offset 4) = 253: the canonical bump for the vault authority PDA
+    # (the AUTH key in the settle instruction). 254 was used previously; it
+    # derives an on-curve PDA, which sol_create_program_address rejects, so a
+    # settle against a vault stored with 254 cannot make its payout CPI.
+    # Corrected 2026-12-18; see tools/fixtures/op9/README.md correction note.
+    b = buf(304); u32(b, 0, 0x544C5650); u8(b, 4, 253); u8(b, 5, 1); key(b, 8, PERC); key(b, 40, 24); key(b, 72, 25)
     u64(b, 136, 0); u64(b, 152, total); u64(b, 160, 1_000_000); u64(b, 264, 30); u64(b, 296, tpend); return b
 def vrec(shares=10_000, pending=2_500, unlock=100, cap=1_800):
     b = buf(152); u32(b, 0, 0x524C5650); key(b, 8, 20); key(b, 40, 22); u64(b, 72, shares); u64(b, 80, 50)
@@ -310,4 +317,66 @@ dupix = {"prog": "100", "keys": [{"key": "1", "s": False, "w": True}, {"key": "2
 img2, offs2 = ser(dupix, {1: (RL, MOD, r0), 2: (OL, 0, b"")})
 out += [ixlit("ixDupAcc", dupix),
         f"fx-image-dup : take 16 (drop {offs2[2]} (image ixDupAcc dbCancel)) ≡ {lit(img2[offs2[2]:offs2[2]+16])}\nunfolding K svm.Serial.image svm.Serial.slots svm.Serial.slotAt svm.Serial.fullSlot svm.Serial.slotHdr svm.Serial.slotTail svm.Bytes.le svm.Serial.firstIdx\nfx-image-dup = refl\n"]
-open(os.path.join(HERE, "..", "src", "Abi.antt"), "w").write("\n".join(out))
+
+# The upstream checked-in ABI exports K and adds explicit unfolding to three
+# proofs consumed by downstream modules. Preserve these lines on regeneration.
+def preserve_upstream_unfolding(generated):
+    lines = generated.split("\n")
+    for proof, old, new in [
+        ('', 'unfolding K = (bytesOf, lamOf, codeOf,', 'pub unfolding K = (bytesOf, lamOf, codeOf, perc.Ins.Module.satAdd, perc.Ins.Module.tNav, perc.Ins.Module.mktLoads, svm.Account.loads,'),
+        ('fx-ins-cancel', 'unfolding K', 'unfolding K perc.Prog.Ins.cancelP perc.Ins.Module.SPEC'),
+        ('fx-ins-request', 'unfolding K', 'unfolding K svm.sBPF.Prog.runP svm.sBPF.Prog.exec perc.Prog.Ins.requestP svm.sBPF.Examples.seqs svm.sBPF.Prog.ev svm.sBPF.Prog.binop svm.sBPF.Prog.b2n svm.sBPF.Prog.accChk svm.sBPF.Prog.fits svm.sBPF.Prog.kref svm.sBPF.Prog.setL svm.sBPF.Prog.wdata svm.sBPF.Prog.withDb svm.sBPF.Prog.canChange svm.sBPF.Prog.iterL svm.sBPF.MulDivF.mulDivF svm.sBPF.Isa.wadd svm.sBPF.Isa.wsub svm.sBPF.Isa.wmul'),
+        ('fx-ins-request-busy', 'unfolding K', 'unfolding K svm.sBPF.Prog.runP svm.sBPF.Prog.exec perc.Prog.Ins.requestP svm.sBPF.Examples.seqs svm.sBPF.Prog.ev svm.sBPF.Prog.binop svm.sBPF.Prog.b2n svm.sBPF.Prog.accChk svm.sBPF.Prog.fits svm.sBPF.Prog.kref svm.sBPF.Prog.setL svm.sBPF.Prog.wdata svm.sBPF.Prog.withDb svm.sBPF.Prog.canChange svm.sBPF.Prog.iterL svm.sBPF.MulDivF.mulDivF svm.sBPF.Isa.wadd svm.sBPF.Isa.wsub svm.sBPF.Isa.wmul'),
+    ]:
+        if proof:
+            matches = [i + 1 for i, line in enumerate(lines) if line.startswith(proof + " : ")]
+        else:
+            matches = [i for i, line in enumerate(lines) if line == old]
+        if len(matches) != 1 or lines[matches[0]] != old:
+            raise ValueError(f"upstream unfolding anchor changed: {proof or 'K'}")
+        lines[matches[0]] = new
+    return "\n".join(lines)
+
+
+GENERATED = preserve_upstream_unfolding("\n".join(out))
+TARGET = os.path.join(HERE, "..", "src", "Abi.antt")
+
+def sha256_hex(data):
+    return hashlib.sha256(data).hexdigest()
+
+def check(target):
+    """Read-only fixture check, in the shape of lean-solana-client's
+    scripts/attest_programs.py: regenerate the expected content in memory,
+    print SHA-256 digests of expected vs on-disk, and never write.
+    Exit codes: 0 = match, 1 = stale or missing fixture, 2 = error."""
+    expected = GENERATED.encode("utf-8")
+    print(f"expected  sha256 {sha256_hex(expected)}  ({len(expected)} bytes, regenerated in memory)")
+    if not os.path.exists(target):
+        print(f"on-disk   MISSING  {target}")
+        print("check: FAIL - fixture is missing (not recreated; run without --check to regenerate)")
+        return 1
+    with open(target, "rb") as f:
+        actual = f.read()
+    print(f"on-disk   sha256 {sha256_hex(actual)}  ({len(actual)} bytes, {target})")
+    if actual == expected:
+        print("check: OK - fixture matches the generator output byte-for-byte")
+        return 0
+    print("check: FAIL - fixture is stale (left untouched; run without --check to regenerate)")
+    return 1
+
+def main(argv):
+    if argv == ["--check"]:
+        try:
+            return check(TARGET)
+        except Exception as e:
+            print(f"check: ERROR - {e}", file=sys.stderr)
+            return 2
+    if argv == []:
+        with open(TARGET, "wb") as f:
+            f.write(GENERATED.encode("utf-8"))
+        return 0
+    print("usage: gen_abi.py [--check]", file=sys.stderr)
+    return 2
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

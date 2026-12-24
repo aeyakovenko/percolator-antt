@@ -1,0 +1,114 @@
+// R3-01 joint invariant reference model: a synthetic pool ledger (program A) and a
+// synthetic market ledger (program B), written as Crust functions over u64 scalars.
+//
+// Status: proposed research, not funded. Offline synthetic model only. Nothing here is
+// deployed, and nothing here is a statement about upstream Percolator, Lean-SVM or CPI.
+//
+// Joint state S = (pool_cash, pool_issued, market_held, market_seen_issued):
+//   pool_cash          units the pool ledger records as held by the pool
+//   pool_issued        units the pool ledger records as issued to the pair in total
+//   market_held        units the market ledger records as held by the market
+//   market_seen_issued the market ledger's copy of the issued total
+//
+// Joint invariant J(S): pool_cash + market_held == pool_issued
+//                   && market_seen_issued == pool_issued
+//
+// Step kinds (the third-program case of the upstream rule is kind 5):
+//   1 pool deposit        2 pool withdraw
+//   3 pool -> market      4 market -> pool
+//     (3 and 4 also apply the receiving program's own local guard, as written in
+//     market_ledger.crust receive_from_pool and pool_ledger.crust receive_from_market)
+//   5 third program (touches neither ledger)
+//   6 single-sided pool -> market: the pool debits itself, the market is not credited
+//   7 single-sided market -> pool: the market debits itself, the pool is not credited
+//   8 pool withdraw that does not update the market's copy of the issued total
+// Kinds 6, 7 and 8 are deliberately faulty steps used only as negative evidence.
+// Kinds 3 and 4 stand for a coordinated cross-program step. Crust program syntax
+// cannot call another program (docs/write-a-program.md, "Not supported yet"), so the
+// coordination is modeled here as one atomic function over both ledgers.
+
+fn kind_known(kind: u64) -> bool { 1 <= kind && kind <= 8 }
+
+// First failed guard of a step, or 0 when the step is permitted.
+// 1 unknown kind, 2 zero amount, 3 pool lacks cash, 4 market lacks units,
+// 5 issued total too small, 6 overflow, 7 the receiving ledger's own books refuse.
+fn step_error(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+              market_held: u64, market_seen_issued: u64) -> u64 {
+    if !kind_known(kind) { 1 }
+    else if kind == 5 { 0 }
+    else if amount == 0 { 2 }
+    else if kind == 1 {
+        if pool_cash > U64_MAX - amount { 6 }
+        else if pool_issued > U64_MAX - amount { 6 }
+        else { 0 }
+    }
+    else if kind == 2 || kind == 8 {
+        if amount > pool_cash { 3 }
+        else if amount > pool_issued { 5 }
+        else { 0 }
+    }
+    else if kind == 3 || kind == 6 {
+        if amount > pool_cash { 3 }
+        else if market_held > U64_MAX - amount { 6 }
+        else if kind == 3 && market_held + amount > market_seen_issued { 7 }
+        else { 0 }
+    }
+    else if kind == 4 || kind == 7 {
+        if amount > market_held { 4 }
+        else if pool_cash > U64_MAX - amount { 6 }
+        else if kind == 4 && pool_cash + amount > pool_issued { 7 }
+        else { 0 }
+    }
+    else { 1 }
+}
+
+fn step_permitted(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+                  market_held: u64, market_seen_issued: u64) -> bool {
+    step_error(kind, amount, pool_cash, pool_issued, market_held, market_seen_issued) == 0
+}
+
+// Post-state fields. A rejected step leaves every field unchanged (atomic rejection).
+fn next_pool_cash(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+                  market_held: u64, market_seen_issued: u64) -> u64 {
+    if !step_permitted(kind, amount, pool_cash, pool_issued, market_held, market_seen_issued) { pool_cash }
+    else if kind == 1 || kind == 4 { pool_cash + amount }
+    else if kind == 2 || kind == 3 || kind == 6 || kind == 8 { pool_cash - amount }
+    else { pool_cash }
+}
+
+fn next_pool_issued(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+                    market_held: u64, market_seen_issued: u64) -> u64 {
+    if !step_permitted(kind, amount, pool_cash, pool_issued, market_held, market_seen_issued) { pool_issued }
+    else if kind == 1 { pool_issued + amount }
+    else if kind == 2 || kind == 8 { pool_issued - amount }
+    else { pool_issued }
+}
+
+fn next_market_held(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+                    market_held: u64, market_seen_issued: u64) -> u64 {
+    if !step_permitted(kind, amount, pool_cash, pool_issued, market_held, market_seen_issued) { market_held }
+    else if kind == 3 { market_held + amount }
+    else if kind == 4 || kind == 7 { market_held - amount }
+    else { market_held }
+}
+
+fn next_market_seen_issued(kind: u64, amount: u64, pool_cash: u64, pool_issued: u64,
+                           market_held: u64, market_seen_issued: u64) -> u64 {
+    if !step_permitted(kind, amount, pool_cash, pool_issued, market_held, market_seen_issued) { market_seen_issued }
+    else if kind == 1 { market_seen_issued + amount }
+    else if kind == 2 { market_seen_issued - amount }
+    else { market_seen_issued }
+}
+
+// Joint invariant J.
+fn joint_ok(pool_cash: u64, pool_issued: u64, market_held: u64, market_seen_issued: u64) -> bool {
+    // Written without addition so the check itself cannot overflow u64.
+    pool_cash <= pool_issued && market_held == pool_issued - pool_cash
+        && market_seen_issued == pool_issued
+}
+
+// What each ledger can check from its own fields alone.
+fn pool_local_ok(pool_cash: u64, pool_issued: u64) -> bool { pool_cash <= pool_issued }
+fn market_local_ok(market_held: u64, market_seen_issued: u64) -> bool { market_held <= market_seen_issued }
+
+// Units recorded by the pair, and units issued according to the pool ledger.

@@ -1,0 +1,45 @@
+// Offline model of the Vault Op 9 paying tail (AnTT `settleTail`, `settlePay`,
+// `exitGate`), after the post-NAV effects have been applied.
+//
+// Reference: https://github.com/aeyakovenko/percolator-antt/blob/1c1f9414541822e4005f729cf5f044ca0394d94e/src/Vault/Module.antt#L207-L232
+//
+// The CPI itself is not executed here. The adapter builds the Core Op 7
+// instruction, runs a local mock of Core when `settle_cpi_plan` says so, checks
+// the callee's account changes against svm-antt's `okAll`, and passes the
+// outcome back. Any failure aborts the whole instruction, so the caller keeps
+// its pre-instruction accounts.
+
+// 0: no CPI (zero payout); 1: invoke Core Op 7; 2: refuse, too many trailing
+// market accounts (`MAX_LEGS` = 8, `invalidParams`).
+fn settle_cpi_plan(pay: u64, trail_len: u64) -> u64 {
+    if pay == 0 { 0 } else {
+        if trail_len > 8 { 2 } else { 1 }
+    }
+}
+
+// Outcome after the plan: 0 accepted; 3 Core returned an error (its own code
+// is passed through); 4 Core broke the CPI account rules; 5 and 6 are the two
+// exit-gate guards on the post-CPI vault portfolio.
+fn settle_tail_stage(invoked: bool, callee_failed: bool, accounts_ok: bool,
+    pay: u64, capital: u64, locked_mm: u64, total_im: u64) -> u64 {
+    if invoked && callee_failed { 3 } else {
+        if invoked && !accounts_ok { 4 } else {
+            if capital > U64_MAX - locked_mm { 5 } else {
+                if !(pay == 0 || total_im == 0 || total_im <= (capital + locked_mm) / 5) { 6 } else { 0 }
+            }
+        }
+    }
+}
+
+// Stage code to upstream error; stage 3 returns the callee's own code.
+fn settle_tail_error(stage: u64, callee_error: u64) -> u64 {
+    if stage == 2 { 103 } else {
+        if stage == 3 { callee_error } else {
+            if stage == 4 { 133143986176 } else {
+                if stage == 5 { 103079215104 } else {
+                    if stage == 6 { 510 } else { 0 }
+                }
+            }
+        }
+    }
+}

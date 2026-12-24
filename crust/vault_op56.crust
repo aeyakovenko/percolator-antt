@@ -1,0 +1,125 @@
+// Offline model of Vault Op 5 RequestWithdrawVault and Op 6 CancelWithdrawVault.
+//
+// Reference: https://github.com/aeyakovenko/percolator-antt/blob/1c1f9414541822e4005f729cf5f044ca0394d94e/src/Vault/Module.antt#L77-L136
+//
+// The check functions return the 1-based position of the first failed guard in
+// upstream order, or zero. Inputs are scalars; 32-byte keys arrive as
+// identifiers that are equal exactly when the keys are. Fields behind a failed
+// size guard are never consulted. NAV for Op 5 is an environment input.
+
+fn sat_add(a: u64, b: u64) -> u64 {
+    if a <= U64_MAX - b { a + b } else { U64_MAX }
+}
+
+fn sat_mul(a: u64, b: u64) -> u64 {
+    if a == 0 { 0 } else {
+        if b <= U64_MAX / a { a * b } else { U64_MAX }
+    }
+}
+
+// `accruePvReceipt`: cumulative share-slots up to `slot`, saturating.
+fn accrue(shares: u64, pending: u64, last_slot: u64, slot: u64, cumulative: u64) -> u64 {
+    let active = if pending <= shares { shares - pending } else { 0 };
+    let elapsed = if last_slot < slot { slot - last_slot } else { 0 };
+    sat_add(cumulative, sat_mul(active, elapsed))
+}
+
+// ---- Op 5: requestChecks1 (20 guards before NAV) ----------------------------------
+fn request_pre_nav_check(n_accs: u64, ix_len: u64, first_dup: u64,
+    owner_signs: bool, w_receipt: bool,
+    vault_owner: u64, prog: u64, vault_len: u64, vault_magic: u64,
+    key_perc: u64, vault_perc: u64,
+    receipt_owner: u64, receipt_len: u64, receipt_magic: u64,
+    receipt_vault: u64, key_vault: u64, receipt_owner_key: u64, key_owner: u64,
+    req: u64, shares: u64, total: u64, pending: u64,
+    slot: u64, delay: u64) -> u64 {
+    if !(n_accs >= 5 && ix_len >= 9) { 1 }
+    else if first_dup <= 4 { 2 + first_dup }
+    else if !owner_signs { 7 }
+    else if !w_receipt { 8 }
+    else if vault_owner != prog { 9 }
+    else if vault_len != 304 { 10 }
+    else if vault_magic != 1414288976 { 11 }
+    else if key_perc != vault_perc { 12 }
+    else if receipt_owner != prog { 13 }
+    else if receipt_len != 152 { 14 }
+    else if receipt_magic != 1380734544 { 15 }
+    else if receipt_vault != key_vault { 16 }
+    else if receipt_owner_key != key_owner { 17 }
+    else if !(req > 0 && req <= shares && shares <= total && total - req >= 1000) { 18 }
+    else if pending != 0 { 19 }
+    else if slot > U64_MAX - delay { 20 }
+    else { 0 }
+}
+
+// requestChecks2 (after NAV). Guard 21, mulDivOk(req, nav, total), cannot fail
+// here: guard 18 gives 0 < req <= total, so req * nav / total <= nav.
+fn request_post_nav_check(w_vault: bool, total_pending: u64, req: u64) -> u64 {
+    if !w_vault { 22 }
+    else if total_pending > U64_MAX - req { 23 }
+    else { 0 }
+}
+
+fn request_error(guard: u64) -> u64 {
+    if guard == 1 { 12884901888 }
+    else if guard >= 2 && guard <= 6 { 109 }
+    else if guard == 7 { 34359738368 }
+    else if guard == 8 || guard == 10 || guard == 14 || guard == 22 { 17179869184 }
+    else if guard == 9 || guard == 13 { 77309411328 }
+    else if guard == 11 || guard == 15 { 100 }
+    else if guard == 12 { 503 }
+    else if guard == 16 { 506 }
+    else if guard == 17 { 111 }
+    else if guard == 18 { 108 }
+    else if guard == 19 { 515 }
+    else if guard == 20 || guard == 21 || guard == 23 { 103079215104 }
+    else { 0 }
+}
+
+fn request_unlock(slot: u64, delay: u64) -> u64 { slot + delay }
+
+fn request_exit_cap(req: u64, nav: u64, total: u64) -> u64 {
+    if nav == 0 { 0 } else { muldiv(req, nav, total) }
+}
+
+fn request_total_pending(total_pending: u64, req: u64) -> u64 { total_pending + req }
+
+// ---- Op 6: cancelChecks (16 guards) ------------------------------------------------
+fn cancel_check(n_accs: u64, first_dup: u64, w_receipt: bool, owner_signs: bool,
+    vault_owner: u64, prog: u64, vault_len: u64, vault_magic: u64,
+    receipt_owner: u64, receipt_len: u64, receipt_magic: u64,
+    receipt_vault: u64, key_vault: u64, receipt_owner_key: u64, key_owner: u64,
+    w_vault: bool, pending: u64, total_pending: u64) -> u64 {
+    if n_accs < 3 { 1 }
+    else if first_dup <= 2 { 2 + first_dup }
+    else if !w_receipt { 5 }
+    else if !owner_signs { 6 }
+    else if vault_owner != prog { 7 }
+    else if vault_len != 304 { 8 }
+    else if vault_magic != 1414288976 { 9 }
+    else if receipt_owner != prog { 10 }
+    else if receipt_len != 152 { 11 }
+    else if receipt_magic != 1380734544 { 12 }
+    else if receipt_vault != key_vault { 13 }
+    else if receipt_owner_key != key_owner { 14 }
+    else if !w_vault { 15 }
+    else if pending > total_pending { 16 }
+    else { 0 }
+}
+
+fn cancel_error(guard: u64) -> u64 {
+    if guard == 1 { 47244640256 }
+    else if guard >= 2 && guard <= 4 { 109 }
+    else if guard == 5 || guard == 8 || guard == 11 || guard == 15 { 17179869184 }
+    else if guard == 6 { 34359738368 }
+    else if guard == 7 || guard == 10 { 77309411328 }
+    else if guard == 9 || guard == 12 { 100 }
+    else if guard == 13 { 506 }
+    else if guard == 14 { 111 }
+    else if guard == 16 { 103079215104 }
+    else { 0 }
+}
+
+// Cancelling an idle receipt is allowed upstream: pending is 0 and the queue
+// fields are rewritten as zero.
+fn cancel_total_pending(total_pending: u64, pending: u64) -> u64 { total_pending - pending }

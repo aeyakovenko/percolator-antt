@@ -1,0 +1,72 @@
+// The rules that connect Vault request (Op 5) and cancel (Op 6) to settle (Op 9) when the
+// vault holds no open position, so that no part of the withdrawal has to be mocked.
+//
+// vault_op56.crust, vault_op9_prenav.crust and vault_op9.crust take the vault's value (NAV) as
+// an input and stop before the payout. This file supplies both ends: the NAV the program reads
+// from its own portfolio, and what Core WithdrawCollateral (Op 7) and SPL TransferChecked leave.
+//
+// Reference: https://github.com/Solizardking/percolator-lean/tree/94ea245b6ca28b074512984b4f02ab97d70f58c2
+// PercolatorVault.lean (loadFreshPvNav, scanPvPflPosPnlLoop, pvDepositMktCount, pvRequireExitGate)
+// and Core/VaultOps.lean (handleWithdrawCollateral).
+
+// First failed guard of the flat-vault NAV read, or zero. A portfolio with an active leg needs
+// live market accounts and is outside this file: the adapter refuses to run it.
+fn flat_nav_check(key_pfl: u64, vault_pfl: u64, pfl_owner: u64, key_perc: u64, pfl_len: u64,
+    pfl_magic: u64, capital: u64, locked: u64) -> u64 {
+    if key_pfl != vault_pfl { 1 }
+    else if pfl_owner != key_perc { 2 }
+    else if pfl_len != 976 { 3 }
+    else if pfl_magic != 1330398800 { 4 }
+    else if capital > U64_MAX - locked { 5 }
+    else { 0 }
+}
+
+// Settle counts the market accounts first, which checks the key and the length before the owner.
+fn settle_nav_check(key_pfl: u64, vault_pfl: u64, pfl_owner: u64, key_perc: u64, pfl_len: u64,
+    pfl_magic: u64, capital: u64, locked: u64) -> u64 {
+    if key_pfl != vault_pfl { 1 }
+    else if pfl_len != 976 { 3 }
+    else { flat_nav_check(key_pfl, vault_pfl, pfl_owner, key_perc, pfl_len, pfl_magic, capital, locked) }
+}
+
+fn nav_error(guard: u64) -> u64 {
+    if guard == 1 { 504 }
+    else if guard == 2 { 77309411328 }
+    else if guard == 3 { 17179869184 }
+    else if guard == 4 { 100 }
+    else if guard == 5 { 103079215104 }
+    else { 0 }
+}
+
+fn flat_nav(capital: u64, locked: u64) -> u64 { capital + locked }
+
+// Core Op 7 with a flat portfolio, after the vault has signed for its authority PDA. The adapter
+// calls this only for a payout above zero. `source` is the Dex vault's SPL balance. There is no
+// guard for the destination overflowing: both balances are part of one u64 mint supply.
+fn payout_check(pfl_dex: u64, key_dex: u64, pfl_owner_key: u64, key_auth: u64, key_mint: u64,
+    dex_mint: u64, key_dex_vault: u64, dex_vault: u64, pay: u64, capital: u64, total_capital: u64,
+    vault_balance: u64, source: u64) -> u64 {
+    if key_dex != pfl_dex { 1 }
+    else if key_auth != pfl_owner_key { 2 }
+    else if key_mint != dex_mint { 3 }
+    else if key_dex_vault != dex_vault { 4 }
+    else if pay > capital { 5 }
+    else if pay > total_capital { 6 }
+    else if pay > vault_balance { 7 }
+    else if pay > source { 8 }
+    else { 0 }
+}
+
+fn payout_error(guard: u64) -> u64 {
+    if guard == 1 { 127 }
+    else if guard == 2 { 111 }
+    else if guard == 3 { 112 }
+    else if guard == 4 { 113 }
+    else if guard == 5 { 108 }
+    else if guard == 6 || guard == 7 { 103079215104 }
+    else if guard == 8 { 1 }
+    else { 0 }
+}
+
+fn debit(balance: u64, pay: u64) -> u64 { balance - pay }
+fn credit(balance: u64, pay: u64) -> u64 { balance + pay }

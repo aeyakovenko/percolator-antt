@@ -1,0 +1,254 @@
+{
+  "accounts_pre": {
+    "20": {
+      "bytes_hex": "50564c54fd01000066000000000000000000000000000000000000000000000000000000000000001800000000000000000000000000000000000000000000000000000000000000190000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000050c300000000000040420f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001e00000000000000000000000000000000000000000000000000000000000000c409000000000000",
+      "lamports": 3000000,
+      "owner": 101,
+      "sha256": "81229ac71bca5af5aa3c432c30197925d63d0cf75c2d6265a94875feea62c445"
+    },
+    "21": {
+      "bytes_hex": "50564c52000000001400000000000000000000000000000000000000000000000000000000000000160000000000000000000000000000000000000000000000000000000000000010270000000000003200000000000000c4090000000000006400000000000000320000000000000046000000000000000807000000000000102700000000000000000000000000006400000000000000",
+      "lamports": 2143680,
+      "owner": 101,
+      "sha256": "d74248f923f57ad8c9a8ecc52a35adc0b77f3b19d6c08469d55b857ef243f3ab"
+    },
+    "22": {
+      "bytes_hex": "",
+      "lamports": 1000000000,
+      "owner": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    "23": {
+      "bytes_hex": "1b0000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "lamports": 2039280,
+      "owner": 76442634766951278574851011470472957949510043171089429576505158730255542181126,
+      "sha256": "98f24e687f4b869ffb1836c34152a7475a7b926baef9e2ca1444990c3072d106"
+    },
+    "24": {
+      "bytes_hex": "50444558000000001b00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "lamports": 1,
+      "owner": 102,
+      "sha256": "c164d614a2aac55a05b3db69b236b76ceeed3e6033c8dd6b968ca1c3c6fdb258"
+    },
+    "25": {
+      "bytes_hex": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+      "lamports": 1,
+      "owner": 102,
+      "sha256": "116d7399ce18e417bb9d1586091987731f6b78e79edbea12349960da3b9269b2"
+    }
+  },
+  "claim_ceiling": "Model/output agreement only. This fixture compares an AnTT functional model, an independent Python derivation, and (when run) a Lean harness on identical inputs. It says nothing about deployed sBPF bytecode.",
+  "derivation": "Expected outputs derived independently of the AnTT text by re-following the model semantics in Python: burn = receipt pending (2500, the full queue, so the queue clears); live payout = floor(burn * nav / totalShares) = floor(2500*40000/50000) = 2000 (AnTT vCapPay / Lean pvWithdrawPayoutNat); cap limit = floor(burn * exitCap / pending) = floor(2500*1800/2500) = 1800 (Lean pvExitCapLimit); payout = min(live, cap) = 1800, paid by Core CPI op 7 to the destTok whose owner field is the receipt owner. Post-state: vault totalShares 47500, totalPendingShares 0; receipt shares 7500, minShares min(10000, 7500) = 7500, pending/requestSlot/unlock/exitCap zeroed, accrual cumShareSlots = (10000-2500)*(123-100) = 172500 at slot 123. NOT compiled-Lean output: percolator-lean has no Op 9 handler (its PercolatorVault dispatch covers ops 0-8 only), so no Lean run of this fixture exists yet; see README.md in this directory for the staged Lean harness interface.",
+  "expected": {
+    "accounts_post": {
+      "20": {
+        "bytes_hex": "50564c54fd0100006600000000000000000000000000000000000000000000000000000000000000180000000000000000000000000000000000000000000000000000000000000019000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008cb900000000000040420f00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000001e000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "changed_fields": {
+          "total_pending_shares@296": 0,
+          "total_shares@152": 47500
+        },
+        "sha256": "19c2edb149c398904bf51fe6d233daac89d155b82a489c2bfafe9e82a03e3165"
+      },
+      "21": {
+        "bytes_hex": "50564c5200000000140000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000004c1d0000000000003200000000000000000000000000000000000000000000003200000000000000000000000000000000000000000000004c1d000000000000d4a10200000000007b00000000000000",
+        "changed_fields": {
+          "cum_share_slots@136": 172500,
+          "exit_cap@120": 0,
+          "last_accrual_slot@144": 123,
+          "min_shares@128": 7500,
+          "pending@88": 0,
+          "request_slot@112": 0,
+          "shares@72": 7500,
+          "unlock@96": 0
+        },
+        "sha256": "7f2e5c885eab679bdbc7abdf1f971733ef9e014e6e92acdfd419e518314b365b"
+      },
+      "23": {
+        "bytes_hex": "1b0000000000000000000000000000000000000000000000000000000000000016000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+        "changed_fields": {},
+        "sha256": "98f24e687f4b869ffb1836c34152a7475a7b926baef9e2ca1444990c3072d106"
+      }
+    },
+    "burn": 2500,
+    "cap_limit": 1800,
+    "cpi": {
+      "accs": [
+        "24",
+        "25",
+        "89721411129894007374605526648268822692224741834106797445457027936486999680806",
+        "23",
+        "27",
+        "28",
+        "76442634766951278574851011470472957949510043171089429576505158730255542181126"
+      ],
+      "data": [
+        7,
+        8,
+        7,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "note": "Core Op 7 WithdrawCollateral of `payout` to destTok, signed by the vault authority PDA (settleCpi in Module.antt; matches fx-cpi-settle / fx-cpi-settle-meta in src/Abi.antt).",
+      "op": 7,
+      "prog": "102",
+      "signers": [
+        "89721411129894007374605526648268822692224741834106797445457027936486999680806"
+      ],
+      "writable": [
+        "24",
+        "25",
+        "23",
+        "28"
+      ]
+    },
+    "error_code": 0,
+    "live_payout": 2000,
+    "nav": 40000,
+    "payout": 1800,
+    "payout_destination": "account 23 (destTok), via the Core CPI below; amount credited by Core, modeled by coreNop as accept-and-change-nothing",
+    "result": "ok"
+  },
+  "format": "percolator-op9-fixture/1",
+  "id": "op9-settle-positive-v1",
+  "inputs_semantic": {
+    "dest_tok": {
+      "amount": 0,
+      "mint": "27",
+      "owner": "22",
+      "state": 1
+    },
+    "dex_quote_mint": "27",
+    "receipt": {
+      "cum_share_slots": 0,
+      "exit_cap": 1800,
+      "last_accrual_slot": 100,
+      "last_deposit_slot": 50,
+      "min_shares": 10000,
+      "owner": "22",
+      "pending": 2500,
+      "request_slot": 70,
+      "shares": 10000,
+      "start_slot": 50,
+      "unlock_slot": 100,
+      "vault": "20"
+    },
+    "vault": {
+      "dex": "24",
+      "lockup_slots": 0,
+      "perc_prog": "102",
+      "total_pending_shares": 2500,
+      "total_shares": 50000,
+      "vault_portfolio": "25",
+      "withdraw_delay_slots": 30
+    }
+  },
+  "instruction": {
+    "accounts": [
+      {
+        "idx": 0,
+        "key": "20",
+        "role": "vault",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 1,
+        "key": "21",
+        "role": "receipt",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 2,
+        "key": "22",
+        "role": "owner wallet (need not sign: permissionless)",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 3,
+        "key": "23",
+        "role": "destTok (mint = vault dex quote mint, owner = receipt owner)",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 4,
+        "key": "24",
+        "role": "dex",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 5,
+        "key": "25",
+        "role": "vaultPfl (portfolio; totalIm = 0, exit gate passes)",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 6,
+        "key": "89721411129894007374605526648268822692224741834106797445457027936486999680806",
+        "role": "vaultAuthPda",
+        "signer": false,
+        "writable": false
+      },
+      {
+        "idx": 7,
+        "key": "27",
+        "role": "mint",
+        "signer": false,
+        "writable": false
+      },
+      {
+        "idx": 8,
+        "key": "28",
+        "role": "dexVault",
+        "signer": false,
+        "writable": true
+      },
+      {
+        "idx": 9,
+        "key": "76442634766951278574851011470472957949510043171089429576505158730255542181126",
+        "role": "tokProg",
+        "signer": false,
+        "writable": false
+      },
+      {
+        "idx": 10,
+        "key": "102",
+        "role": "percProg (Core)",
+        "signer": false,
+        "writable": false
+      }
+    ],
+    "data": [
+      9
+    ],
+    "op": 9,
+    "prog": 101
+  },
+  "provenance": {
+    "bridge_artifact": "lean-solana-client attest/percolator-mainnet.json (program pins this fixture family ultimately attests against; no mainnet claim is made by this fixture itself)",
+    "cap_formula_source": "percolator-lean pvExitCapLimit: min(livePayout, floor(burn * exitCapPayout / pending))",
+    "instruction_source": "tools/ts_ix.json pvSettleMaturedWithdraw (percolator TypeScript client)",
+    "layout_source": "percolator-lean Percolator/PercolatorVault.lean PvOff/PvRecOff offsets; VErr codes 512/514/515",
+    "model": "percolator-rattle src/Vault/Module.antt (settle), src/Vault/Promises.antt (settle-promise)",
+    "scenario_note": "Inputs are identical to the tools/gen_abi.py dbPvMatured scenario, so the expected vault/receipt post-state bytes must agree with the fx-pv-settle-vault / fx-pv-settle-receipt fixtures in src/Abi.antt; the checker verifies that agreement."
+  },
+  "scenario": {
+    "core_model": "coreNop: a Core program that accepts every CPI and changes nothing. The payout is effected by the Core CPI (asserted via the CPI descriptor below); with coreNop the destination token account bytes are unchanged.",
+    "env": {
+      "request_nav": null,
+      "settle_nav": 40000,
+      "trail": []
+    },
+    "env_note": "env0 of the ABI fixtures: a fresh realized NAV of 40000, no trailing market accounts. settleNav is an environment input (the NAV scan is not modeled); every consumer of this fixture must use 40000.",
+    "slot": 123
+  },
+  "title": "Vault Op 9 SettleMaturedWithdrawVault \u2014 canonical positive-path shared fixture"
+}

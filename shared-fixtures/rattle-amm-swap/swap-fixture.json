@@ -1,0 +1,42 @@
+{
+  "schema": "constant-product-swap-fixture-v1",
+  "upstream_commit": "3527d4f10bc48b5024f413d5d74911910d9c6e9a",
+  "units": "integer token base units",
+  "pool": {
+    "reserve_a": 10000,
+    "reserve_b": 20000,
+    "virtual_a": 0,
+    "virtual_b": 0,
+    "fee_bps": 30
+  },
+  "swap": {
+    "direction": "A_TO_B",
+    "amount_in": 1234
+  },
+  "cases": [
+    {
+      "id": "exact-minimum-accepted",
+      "min_out": 2190,
+      "expected": {
+        "status": "accepted",
+        "pricing_input": 1230,
+        "quoted_out": 2190,
+        "actual_out": 2190,
+        "reserve_a_after": 11234,
+        "reserve_b_after": 17810
+      }
+    },
+    {
+      "id": "minimum-one-above-quote",
+      "min_out": 2191,
+      "expected": {
+        "status": "refused_minimum_output",
+        "pricing_input": 1230,
+        "quoted_out": 2190,
+        "actual_out": 0,
+        "reserve_a_after": 10000,
+        "reserve_b_after": 20000
+      }
+    }
+  ]
+}

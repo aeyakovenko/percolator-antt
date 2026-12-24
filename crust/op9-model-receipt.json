@@ -1,0 +1,48 @@
+{
+  "schema": "percolator/crust-op9-model/v1",
+  "scope": "shared positive fixture, synthetic close and post-NAV ordered scalar cases",
+  "crust_checkout_pin_verified": true,
+  "fixture_sha256": "0d86e9224228d89755bd2c421283484468fc7c8752e74fd0e73e3cd3751a0ff9",
+  "source_sha256": "2f23a67d0680a9995dfbf85d69a17c308bf19817353c4c243996b0b7e10a46c0",
+  "generated_python_sha256": "7d0e33800db0e06371cd7c036a3b52b140f35665dac0cf9ef232c9a7bbe2590c",
+  "case": {
+    "burn": 2500,
+    "payout": 1800,
+    "post_state_sha256": {
+      "vault": "19c2edb149c398904bf51fe6d233daac89d155b82a489c2bfafe9e82a03e3165",
+      "receipt": "7f2e5c885eab679bdbc7abdf1f971733ef9e014e6e92acdfd419e518314b365b"
+    },
+    "expected_cpi_data_hex": "070807000000000000",
+    "cpi_executed": false
+  },
+  "checks": {
+    "wide_payout_cases": 2051,
+    "refusal_cases": 5,
+    "saturating_accrual_cases": 1
+  },
+  "close_checks": {
+    "synthetic_close_cases": 1027,
+    "refusal_cases": 7,
+    "receipt_bytes": 152,
+    "tombstone_hex": "44414544",
+    "upstream_close_executable_replayed": false
+  },
+  "post_nav_order": {
+    "cases": 18144,
+    "by_first_failed_guard_zero_is_accept": {
+      "1": 14112,
+      "3": 1584,
+      "0": 1440,
+      "7": 192,
+      "5": 816
+    },
+    "reference_commit": "1c1f9414541822e4005f729cf5f044ca0394d94e",
+    "reference_function": "settleChecks2",
+    "oracle": "literal seven-guard Python transcription using unbounded integers",
+    "upstream_executable_replayed": false,
+    "pre_nav_guards_covered": false
+  },
+  "sbf_executed": false,
+  "kernel_checked": false,
+  "deployed": false
+}

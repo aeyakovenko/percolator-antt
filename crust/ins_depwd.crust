@@ -1,0 +1,305 @@
+// Offline model of the InsuranceModule's paying ops: Op 1 Deposit and Op 2 Withdraw,
+// up to and around their Core CPI.
+//
+// Reference: https://github.com/aeyakovenko/percolator-antt/blob/1c1f9414541822e4005f729cf5f044ca0394d94e/src/Ins/Module.antt
+// (depositChecks, depositEffects, depositCpi, deposit, withdrawChecks, wLocal, wQueue,
+// payChecks, withdrawCpi, withdraw) and svm-antt 0257302 Queue (capLimit, consume) and
+// Cpi (invoke).
+//
+// Each op's requires run in three stages; each stage returns the 1-based position of
+// its first failed require in the op's whole upstream list, or zero. Inputs are
+// scalars; 32-byte keys arrive as identifiers that are equal exactly when the keys
+// are. Fields are read as AnTT `fld` reads them: zero past the end of the data. The
+// model picks the Core opcode, amount and account roles of the CPI and decides whether
+// to call and how the instruction ends; the adapter runs the callee and reports
+// whether it kept Agave's account rules.
+
+fn sat_add(a: u64, b: u64) -> u64 {
+    if a <= U64_MAX - b { a + b } else { U64_MAX }
+}
+
+fn min_u64(a: u64, b: u64) -> u64 { if a <= b { a } else { b } }
+
+// floor(a * b / d) fits in 64 bits (d nonzero): see ins_receipt.crust.
+fn muldiv_fits(a: u64, b: u64, d: u64) -> bool {
+    let whole = a / d;
+    let part = muldiv(a % d, b, d);
+    if whole == 0 { true }
+    else if b > U64_MAX / whole { false }
+    else { whole * b <= U64_MAX - part }
+}
+
+// `mulDivOk a b d`: d is nonzero and the quotient fits.
+fn muldiv_ok(a: u64, b: u64, d: u64) -> bool { d != 0 && muldiv_fits(a, b, d) }
+
+// kindOf: the pool kind byte, peeked before anything; 0 when it is absent.
+fn pool_kind(n_accs: u64, pool_len: u64, byte: u64) -> u64 {
+    if n_accs >= 1 && pool_len > 5 { byte } else { 0 }
+}
+
+// A fresh receipt (magic 0) counts no prior shares and no prior minimum.
+fn dep_old(fresh: bool, stored: u64) -> u64 { if fresh { 0 } else { stored } }
+
+// Optional trailing u64s: Deposit reads minShares from 17 bytes on, Withdraw reads
+// minPayout only at exactly 17 bytes.
+fn deposit_min_shares(ix_len: u64, raw: u64) -> u64 { if ix_len >= 17 { raw } else { 0 } }
+fn withdraw_min_payout(ix_len: u64, raw: u64) -> u64 { if ix_len == 17 { raw } else { 0 } }
+
+// ---- NAV -------------------------------------------------------------------------
+// dNav: the carried NAV, I + F saturated (insurance, kind 0) or B (buffer).
+fn dep_nav(kind: u64, insurance: u64, fronted: u64, buffer: u64) -> u64 {
+    if kind == 0 { sat_add(insurance, fronted) } else { buffer }
+}
+
+// tNav = I + F unsaturated can pass 2^64; it is only ever compared with 2^64 or halved.
+fn tnav_big(kind: u64, insurance: u64, fronted: u64) -> bool {
+    kind == 0 && insurance > U64_MAX - fronted
+}
+
+// tNav when it fits in u64.
+fn tnav_low(kind: u64, insurance: u64, fronted: u64, buffer: u64) -> u64 {
+    if kind == 0 { insurance + fronted } else { buffer }
+}
+
+// (tNav + 1) / 2 for an insurance pool whose I + F passed u64, without overflow.
+fn tnav_half_up(insurance: u64, fronted: u64) -> u64 {
+    insurance / 2 + fronted / 2 + (insurance % 2 + fronted % 2 + 1) / 2
+}
+
+// `minted S tn amt`. Only reached once the requires before it hold.
+fn minted(total: u64, kind: u64, insurance: u64, fronted: u64, buffer: u64, amt: u64) -> u64 {
+    if total == 0 { if amt > 1000 { amt - 1000 } else { 0 } }
+    else if !tnav_big(kind, insurance, fronted) { muldiv(amt, total, tnav_low(kind, insurance, fronted, buffer)) }
+    else { muldiv(amt / 2, total, tnav_half_up(insurance, fronted)) }
+}
+
+fn mint_fits(total: u64, kind: u64, insurance: u64, fronted: u64, buffer: u64, amt: u64) -> bool {
+    if !tnav_big(kind, insurance, fronted) { muldiv_ok(amt, total, tnav_low(kind, insurance, fronted, buffer)) }
+    else { muldiv_ok(amt / 2, total, tnav_half_up(insurance, fronted)) }
+}
+
+// ---- Op 1 Deposit: depositChecks (48 requires) -----------------------------------
+// first_dup is the first account index in 1..9 that repeats an earlier key, or 10.
+fn deposit_shape(n_accs: u64, ix_len: u64, first_dup: u64, w0: bool, w1: bool, s2: bool,
+    w3: bool, w4: bool, w5: bool, w7: bool) -> u64 {
+    if !(n_accs >= 10 && (ix_len == 9 || ix_len >= 17)) { 1 }
+    else if first_dup <= 9 { 2 + first_dup }
+    else if !w0 { 12 }
+    else if !w1 { 13 }
+    else if !s2 { 14 }
+    else if !w3 { 15 }
+    else if !w4 { 16 }
+    else if !w5 { 17 }
+    else if !w7 { 18 }
+    else { 0 }
+}
+
+fn deposit_bind(pool_owner: u64, prog: u64, pool_len: u64, pool_magic: u64, tok_ok: bool, amt: u64,
+    key9: u64, pool_prog: u64, key3: u64, pool_dex: u64, key4: u64, pool_mkt: u64,
+    key6: u64, pool_mint: u64, mkt_owner: u64, mkt_len: u64, mkt_magic: u64,
+    pool_mkt_id: u64, mkt_id: u64, mkt_status: u64) -> u64 {
+    if pool_owner != prog { 19 }
+    else if pool_len < 168 { 20 }
+    else if pool_magic != 1347636809 { 21 }
+    else if !tok_ok { 22 }
+    else if amt == 0 { 23 }
+    else if key9 != pool_prog { 24 }
+    else if key3 != pool_dex { 25 }
+    else if key4 != pool_mkt { 26 }
+    else if key6 != pool_mint { 27 }
+    else if mkt_owner != key9 { 28 }
+    else if mkt_len < 464 { 29 }
+    else if mkt_magic != 1347701581 { 30 }
+    else if pool_mkt_id != mkt_id { 31 }
+    else if mkt_status != 0 { 32 }
+    else { 0 }
+}
+
+fn deposit_math(kind: u64, insurance: u64, fronted: u64, buffer: u64, max_front_bps: u64,
+    rec_owner: u64, prog: u64, rec_len: u64, total: u64, amt: u64, min_sh: u64,
+    fresh: bool, rec_signs: bool, rec_magic: u64, rec_pool: u64, key0: u64,
+    rec_owner_key: u64, key2: u64, old_sh: u64) -> u64 {
+    let nav = dep_nav(kind, insurance, fronted, buffer);
+    if kind == 0 && !muldiv_ok(nav, max_front_bps, 10000) { 33 }
+    else if kind == 0 && fronted > muldiv(nav, max_front_bps, 10000) { 34 }
+    else if rec_owner != prog { 35 }
+    else if rec_len != 136 { 36 }
+    else if total == 0 && amt <= 1000 { 37 }
+    else if total == 0 && nav > U64_MAX - amt { 38 }
+    else if total != 0 && nav == 0 { 39 }
+    else if total != 0 && !mint_fits(total, kind, insurance, fronted, buffer, amt) { 40 }
+    else if total != 0 && minted(total, kind, insurance, fronted, buffer, amt) == 0 { 41 }
+    else if total != 0 && total > U64_MAX - minted(total, kind, insurance, fronted, buffer, amt) { 42 }
+    else if min_sh > minted(total, kind, insurance, fronted, buffer, amt) { 43 }
+    else if fresh && !rec_signs { 44 }
+    else if !fresh && rec_magic != 1381191241 { 45 }
+    else if !fresh && rec_pool != key0 { 46 }
+    else if !fresh && rec_owner_key != key2 { 47 }
+    else if old_sh > U64_MAX - minted(total, kind, insurance, fronted, buffer, amt) { 48 }
+    else { 0 }
+}
+
+fn deposit_error(guard: u64) -> u64 {
+    if guard == 1 { 12884901888 }
+    else if guard >= 2 && guard <= 11 { 109 }
+    else if guard == 12 || guard == 13 || guard == 15 || guard == 16 || guard == 17 || guard == 18 { 17179869184 }
+    else if guard == 14 || guard == 44 { 34359738368 }
+    else if guard == 19 || guard == 28 || guard == 35 { 77309411328 }
+    else if guard == 20 || guard == 29 || guard == 36 { 17179869184 }
+    else if guard == 21 || guard == 30 || guard == 45 { 100 }
+    else if guard == 22 { 120 }
+    else if guard == 23 || guard == 34 || guard == 37 || guard == 41 { 103 }
+    else if guard == 24 { 500 }
+    else if guard == 25 { 501 }
+    else if guard == 26 { 502 }
+    else if guard == 27 { 503 }
+    else if guard == 31 { 110 }
+    else if guard == 32 { 101 }
+    else if guard == 33 || guard == 38 || guard == 40 || guard == 42 || guard == 48 { 103079215104 }
+    else if guard == 39 { 508 }
+    else if guard == 43 { 510 }
+    else if guard == 46 { 504 }
+    else if guard == 47 { 111 }
+    else { 0 }
+}
+
+// depositEffects
+fn dep_new_total(total: u64, nav: u64, minted_now: u64, amt: u64) -> u64 {
+    if total == 0 { nav + amt } else { total + minted_now }
+}
+fn dep_new_shares(old_sh: u64, minted_now: u64) -> u64 { old_sh + minted_now }
+fn dep_new_min(old_sh: u64, old_min: u64, new_sh: u64) -> u64 {
+    if old_sh == 0 { new_sh } else { min_u64(old_min, new_sh) }
+}
+fn dep_bucket(slot: u64) -> u64 { slot / 16 % 4294967296 }
+fn dep_magic() -> u64 { 1381191241 }
+
+// depositOp / withdrawOp: the Core opcode for the pool kind.
+fn deposit_core_op(kind: u64) -> u64 { if kind == 0 { 8 } else { 24 } }
+fn withdraw_core_op(kind: u64) -> u64 { if kind == 0 { 9 } else { 25 } }
+
+// ---- Op 2 Withdraw: withdrawChecks (39 requires; the mktLoads guard behind the market
+// owner and size test reads inside 464 bytes and cannot fail, so it has no position) --
+fn withdraw_shape(n_accs: u64, first_dup: u64, ix_len: u64, w0: bool, w1: bool, s2: bool) -> u64 {
+    if n_accs < 10 { 1 }
+    else if first_dup <= 9 { 2 + first_dup }
+    else if ix_len < 9 { 12 }
+    else if !w0 { 13 }
+    else if !w1 { 14 }
+    else if !s2 { 15 }
+    else { 0 }
+}
+
+fn withdraw_bind(pool_owner: u64, prog: u64, pool_len: u64, pool_magic: u64,
+    key9: u64, pool_prog: u64, key3: u64, pool_dex: u64, key4: u64, pool_mkt: u64,
+    key6: u64, pool_mint: u64, rec_owner: u64, rec_len: u64, rec_magic: u64,
+    rec_pool: u64, key0: u64, rec_owner_key: u64, key2: u64) -> u64 {
+    if pool_owner != prog { 16 }
+    else if pool_len < 168 { 17 }
+    else if pool_magic != 1347636809 { 18 }
+    else if key9 != pool_prog { 19 }
+    else if key3 != pool_dex { 20 }
+    else if key4 != pool_mkt { 21 }
+    else if key6 != pool_mint { 22 }
+    else if rec_owner != prog { 23 }
+    else if rec_len != 136 { 24 }
+    else if rec_magic != 1381191241 { 25 }
+    else if rec_pool != key0 { 26 }
+    else if rec_owner_key != key2 { 27 }
+    else { 0 }
+}
+
+// wCash: live cash of the bound market (I, or B for a buffer pool), else 0.
+fn withdraw_live(mkt_owner: u64, key9: u64, mkt_len: u64, mkt_magic: u64, mkt_id: u64, pool_mkt_id: u64) -> bool {
+    mkt_owner == key9 && mkt_len >= 464 && mkt_magic == 1347701581 && mkt_id == pool_mkt_id
+}
+fn withdraw_cash(live: bool, kind: u64, insurance: u64, buffer: u64) -> u64 {
+    if !live { 0 } else if kind == 0 { insurance } else { buffer }
+}
+
+// payout: floor(burn * cash / S), capped by the queued share when the pool has a delay.
+fn withdraw_payout(burn: u64, cash: u64, total: u64, delay: u64, pending: u64, cap: u64) -> u64 {
+    let live = muldiv(burn, cash, total);
+    if delay == 0 { min_u64(live, U64_MAX) } else { min_u64(live, muldiv(burn, cap, pending)) }
+}
+
+fn withdraw_math(burn: u64, cur_sh: u64, total: u64, cooldown: u64, last_dep: u64, slot: u64,
+    delay: u64, pending: u64, unlock: u64, cap: u64, cash: u64, min_pay: u64) -> u64 {
+    if burn == 0 { 28 }
+    else if cur_sh > total { 29 }
+    else if burn > cur_sh { 30 }
+    else if total == 0 { 31 }
+    else if cooldown != 0 && last_dep > U64_MAX - cooldown { 32 }
+    else if cooldown != 0 && last_dep + cooldown > slot { 33 }
+    else if delay != 0 && pending == 0 { 34 }
+    else if delay != 0 && burn > pending { 35 }
+    else if delay != 0 && unlock > slot { 36 }
+    else if delay != 0 && !muldiv_ok(burn, cap, pending) { 37 }
+    else if !muldiv_ok(burn, cash, total) { 38 }
+    else if min_pay > withdraw_payout(burn, cash, total, delay, pending, cap) { 39 }
+    else { 0 }
+}
+
+fn withdraw_error(guard: u64) -> u64 {
+    if guard == 1 || guard == 12 { 12884901888 }
+    else if guard >= 2 && guard <= 11 { 109 }
+    else if guard == 13 || guard == 14 || guard == 17 || guard == 24 { 17179869184 }
+    else if guard == 15 { 34359738368 }
+    else if guard == 16 || guard == 23 { 77309411328 }
+    else if guard == 18 || guard == 25 { 100 }
+    else if guard == 19 { 500 }
+    else if guard == 20 { 501 }
+    else if guard == 21 { 502 }
+    else if guard == 22 { 503 }
+    else if guard == 26 { 504 }
+    else if guard == 27 { 111 }
+    else if guard == 28 { 103 }
+    else if guard == 29 || guard == 31 { 119 }
+    else if guard == 30 { 108 }
+    else if guard == 32 || guard == 37 || guard == 38 { 103079215104 }
+    else if guard == 33 { 505 }
+    else if guard == 34 { 511 }
+    else if guard == 35 { 512 }
+    else if guard == 36 { 513 }
+    else if guard == 39 { 515 }
+    else { 0 }
+}
+
+// wLocal
+fn wd_new_shares(cur_sh: u64, burn: u64) -> u64 { cur_sh - burn }
+fn wd_new_min(old_min: u64, new_sh: u64) -> u64 { if new_sh == 0 { 0 } else { min_u64(old_min, new_sh) } }
+fn wd_new_total(total: u64, burn: u64) -> u64 { total - burn }
+
+// wQueue (delay pools only): consume `burn` queued shares.
+fn wd_queue_pending(pending: u64, burn: u64) -> u64 { pending - burn }
+fn wd_queue_cap(pending: u64, cap: u64, burn: u64) -> u64 { cap - muldiv(burn, cap, pending) }
+
+// payChecks: the paying branch's requires (positions 1..5).
+fn pay_check(w3: bool, w4: bool, w5: bool, w7: bool, tok_ok: bool) -> u64 {
+    if !w3 { 1 } else if !w4 { 2 } else if !w5 { 3 } else if !w7 { 4 } else if !tok_ok { 5 } else { 0 }
+}
+fn pay_error(guard: u64) -> u64 {
+    if guard >= 1 && guard <= 4 { 17179869184 } else if guard == 5 { 120 } else { 0 }
+}
+
+// ---- the Core CPI (svm-antt invoke) -------------------------------------------------
+// coreIx accounts by slot 0..6: dex, market, signer, token, mint, vault PDA, token
+// program; the signer is the owner (Deposit, account 2) or the pool PDA (Withdraw,
+// account 0). Slots 0, 1, 3 and 5 are writable. The callee is account 9.
+fn deposit_cpi_account(slot: u64) -> u64 {
+    if slot == 0 { 3 } else if slot == 1 { 4 } else if slot == 2 { 2 } else { slot + 2 }
+}
+fn withdraw_cpi_account(slot: u64) -> u64 {
+    if slot == 0 { 3 } else if slot == 1 { 4 } else if slot == 2 { 0 } else { slot + 2 }
+}
+fn cpi_slot_writable(slot: u64) -> bool { slot == 0 || slot == 1 || slot == 3 || slot == 5 }
+fn cpi_callee() -> u64 { 9 }
+
+// ---- the Core CPI outcome -------------------------------------------------
+// The callee's error passes through; a callee that broke the account rules aborts with
+// CPI_VIOLATION; otherwise 0.
+fn cpi_outcome(callee_failed: bool, callee_error: u64, kept_rules: bool) -> u64 {
+    if callee_failed { callee_error }
+    else if !kept_rules { 133143986176 }
+    else { 0 }
+}

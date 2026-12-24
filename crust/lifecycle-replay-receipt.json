@@ -1,0 +1,240 @@
+{
+  "schema": "crust/protocol-replay/v1",
+  "protocol": "Percolator vault withdrawals",
+  "instructions": {
+    "request": "Op 5",
+    "cancel": "Op 6",
+    "settle": "Op 9"
+  },
+  "reference": {
+    "repository": "https://github.com/Solizardking/percolator-lean",
+    "commit": "94ea245b6ca28b074512984b4f02ab97d70f58c2",
+    "compiler": "aeyakovenko/lean-svm@7dc0f9353f372804b4a6a4f731a4833519a32b19"
+  },
+  "crust": {
+    "commit": "d435a917441abc7323a6ace64787cc5f73b56006",
+    "sources": {
+      "vault_lifecycle.crust": "3824040b24a6194dcba7ed8116480e5850bc8559201062f72152f6706b84f49b",
+      "vault_op56.crust": "3f75b4b504e2cf054742abb433299d6d36d993d68909952b6ef996df78dae1c2",
+      "vault_op9.crust": "2f23a67d0680a9995dfbf85d69a17c308bf19817353c4c243996b0b7e10a46c0",
+      "vault_op9_prenav.crust": "0b62d6c0e33209b06fe466105ebd02979eed3d36956a65ae672ec0fe97ff8b1c",
+      "vault_op9_tail.crust": "7081a3d9281da1cfb5006500de75537f7c8647d0eff49e972dd906a01f3f2a8a"
+    }
+  },
+  "binary": [
+    {
+      "file": "percolator_vault.so",
+      "bytes": 69120,
+      "sha256": "abffc0196a2bdc86a626a7eb5907c8e02cafad9fe3747482a328303d870ec4e2",
+      "matches_upstream_pin": true
+    },
+    {
+      "file": "percolator.so",
+      "bytes": 113664,
+      "sha256": "a79323f143268571169ff496118d9e8149e0eb942297a40779e5280d0d947e26",
+      "matches_upstream_pin": true
+    }
+  ],
+  "runtimes": [
+    {
+      "runtime": "LiteSVM (solders 0.29.0)",
+      "passed": true,
+      "executions": 5037,
+      "cases": [
+        {
+          "case": "request -> settle",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 2000,
+          "post_state": "c403a898399dd7727fee61fa8a13b030312ec968beebc5901bbd1c34a3b91228"
+        },
+        {
+          "case": "request -> cancel",
+          "steps": [
+            "request",
+            "cancel"
+          ],
+          "paid": 0,
+          "post_state": "95f2c413954c6c7441882ac698af46303aa41a101e651b0bb324907e56fec41a"
+        },
+        {
+          "case": "vault gains value while queued: the request-time cap holds",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 2000,
+          "post_state": "1c28e2b15d9ff05c022c06053b12848c5fd606abc7abdbb5585798b3c6829348"
+        },
+        {
+          "case": "vault loses value while queued: the live value is paid",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 1000,
+          "post_state": "8751cef9cafb8c54214edf0c83dbfde7b44595140b8859feddcaa0983aa5ad11"
+        },
+        {
+          "case": "vault is empty at settlement: shares burn, no transfer",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 0,
+          "post_state": "cd4668b2f24762dc5871556758ee7f835aef8c0fed3a155f295114e9a9939209"
+        },
+        {
+          "case": "payout rounds down",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 1600,
+          "post_state": "ace19b2bf3b6e8928c9913d9a53619367601becd3fe50e2d62e7e1a693fb9cb9"
+        },
+        {
+          "case": "last shares above the dead-share floor",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 36363,
+          "post_state": "8249949c1b937d1ad6f3efb3c0ec73502a75ed5385345b22b7baab0c689e1f50"
+        },
+        {
+          "case": "full exit closes the receipt",
+          "steps": [
+            "request",
+            "settle"
+          ],
+          "paid": 8000,
+          "post_state": "154d195828086436cae0a1de8e3406e2cbfc804808fab9eee4ee9ef47ca7838c"
+        },
+        {
+          "case": "closed receipt bytes, and settling it again",
+          "steps": [
+            "settle",
+            "refund",
+            "settle"
+          ],
+          "paid": 8000,
+          "post_state": "669c3524919570c93e742f4ef32f2a5dbe328e7fb58c66e29fde2e05f4a5d8db"
+        }
+      ],
+      "failure_cases": {
+        "request": {
+          "single": 28,
+          "ordered_pairs": 756
+        },
+        "cancel": {
+          "single": 15,
+          "ordered_pairs": 210
+        },
+        "settle": {
+          "single": 43,
+          "ordered_pairs": 1806
+        }
+      },
+      "random": {
+        "sequences": 400,
+        "steps": 2151
+      },
+      "outcomes": {
+        "cancel:100": 24,
+        "cancel:103079215104": 1,
+        "cancel:109": 52,
+        "cancel:111": 5,
+        "cancel:17179869184": 54,
+        "cancel:34359738368": 21,
+        "cancel:47244640256": 29,
+        "cancel:506": 7,
+        "cancel:77309411328": 32,
+        "cancel:ok": 440,
+        "request:100": 73,
+        "request:103079215104": 21,
+        "request:108": 246,
+        "request:109": 147,
+        "request:111": 25,
+        "request:12884901888": 106,
+        "request:17179869184": 125,
+        "request:34359738368": 45,
+        "request:503": 35,
+        "request:504": 13,
+        "request:506": 27,
+        "request:515": 247,
+        "request:77309411328": 85,
+        "request:ok": 460,
+        "settle:1": 1,
+        "settle:100": 146,
+        "settle:103079215104": 97,
+        "settle:108": 44,
+        "settle:109": 243,
+        "settle:111": 107,
+        "settle:112": 53,
+        "settle:113": 9,
+        "settle:120": 59,
+        "settle:127": 78,
+        "settle:12884901888": 85,
+        "settle:17179869184": 379,
+        "settle:501": 38,
+        "settle:503": 67,
+        "settle:504": 29,
+        "settle:505": 141,
+        "settle:506": 53,
+        "settle:512": 629,
+        "settle:514": 139,
+        "settle:77309411328": 155,
+        "settle:ok": 164
+      },
+      "compared_after_success": {
+        "accounts": 8483,
+        "data_bytes": 2102312
+      },
+      "max_compute_units": {
+        "request": 962,
+        "cancel": 463,
+        "settle": 5476
+      }
+    }
+  ],
+  "known_differences": {
+    "settle: dex truncated": {
+      "program": 112,
+      "crust": 21474836480
+    },
+    "settle: portfolio truncated": {
+      "program": 17179869184,
+      "crust": 21474836480
+    }
+  },
+  "execution": {
+    "real": [
+      "the Percolator vault and Core programs, compiled by their own toolchain",
+      "NAV, read by the program from the portfolio account",
+      "the payout CPI into Core",
+      "the SPL Token transfer",
+      "PDA derivation and signing",
+      "the clock sysvar",
+      "transaction rollback"
+    ],
+    "seeded": [
+      "the vault, receipt, portfolio, dex, mint and token accounts are written directly",
+      "changes in the vault's value between steps are written directly"
+    ],
+    "mocked": []
+  },
+  "not_covered": [
+    "a vault with open positions: market prices, spot alignment and the initial-margin exit gate",
+    "Token-2022",
+    "vault creation, deposits and the owner-signed withdrawal (Ops 0 to 3)"
+  ],
+  "not_claimed": [
+    "a Crust-compiled Percolator program: Crust supplies the rules, not the binary",
+    "a proof of the compiled programs",
+    "a deployment",
+    "a security audit"
+  ]
+}

@@ -1,0 +1,96 @@
+// Offline Vault Op 9 model: matured, nonzero-remainder accounting path.
+// Account ownership, PDA validation, NAV, and actual CPI are outside this model.
+
+fn sat_add(a: u64, b: u64) -> u64 {
+    if a <= U64_MAX - b { a + b } else { U64_MAX }
+}
+
+fn sat_mul(a: u64, b: u64) -> u64 {
+    if a == 0 { 0 } else {
+        if b <= U64_MAX / a { a * b } else { U64_MAX }
+    }
+}
+
+fn remaining_allowed(slot: u64, unlock: u64, last_deposit: u64,
+    lockup: u64, pending: u64, receipt_shares: u64, total: u64,
+    total_pending: u64) -> bool {
+    pending > 0 && pending < receipt_shares && receipt_shares <= total &&
+        pending <= total_pending && unlock <= slot && last_deposit <= slot &&
+        lockup <= slot - last_deposit && total - pending >= 1000
+}
+
+fn live_payout(pending: u64, nav: u64, total: u64) -> u64 {
+    muldiv(pending, nav, total)
+}
+
+// Full settlement burns all pending shares, so the proportional cap is the full cap.
+fn settle_payout(pending: u64, nav: u64, total: u64, exit_cap: u64) -> u64 {
+    let live = live_payout(pending, nav, total);
+    if live <= exit_cap { live } else { exit_cap }
+}
+
+fn accrue(shares: u64, pending: u64, last_slot: u64,
+          slot: u64, cumulative: u64) -> u64 {
+    let active = if pending <= shares { shares - pending } else { 0 };
+    let elapsed = if last_slot < slot { slot - last_slot } else { 0 };
+    sat_add(cumulative, sat_mul(active, elapsed))
+}
+
+fn after_burn(shares: u64, pending: u64) -> u64 {
+    shares - pending
+}
+
+fn clamp_min_shares(previous: u64, remaining: u64) -> u64 {
+    if previous <= remaining { previous } else { remaining }
+}
+
+fn cleared_queue_field() -> u64 {
+    0
+}
+
+// Close path: after account validation and NAV resolution (not modeled here).
+fn close_allowed(slot: u64, unlock: u64, last_deposit: u64,
+    lockup: u64, burn: u64, shares: u64, total: u64,
+    total_pending: u64, owner_lamports: u64, receipt_lamports: u64) -> bool {
+    burn > 0 && burn == shares && shares <= total &&
+        burn <= total_pending && unlock <= slot && last_deposit <= slot &&
+        lockup <= slot - last_deposit && total - burn >= 1000 &&
+        receipt_lamports <= U64_MAX - owner_lamports
+}
+
+fn close_owner_balance(owner_lamports: u64, receipt_lamports: u64) -> u64 {
+    owner_lamports + receipt_lamports
+}
+
+fn close_receipt_balance() -> u64 { 0 }
+
+fn close_receipt_magic() -> u64 { 1145389380 }
+
+// First failure after account validation and NAV resolution, following
+// settleChecks2. Zero means the post-NAV guards accepted.
+fn settle_post_nav_check(burn: u64, shares: u64, total: u64, nav: u64,
+    unlock: u64, slot: u64, owner_lamports: u64, receipt_lamports: u64) -> u64 {
+    if burn > shares || shares > total || total - burn < 1000 { 1 } else {
+        // At this point total >= 1000, burn <= total, and nav fits u64:
+        // floor(burn * nav / total) <= nav. Guard 2 necessarily passes.
+        if burn == 0 { 3 } else {
+            // Guard 4 is burn <= burn. Guard 6 reduces to the u64 cap
+            // because the denominator is the nonzero burn.
+            if unlock > slot { 5 } else {
+                if burn == shares && receipt_lamports > U64_MAX - owner_lamports {
+                    7
+                } else { 0 }
+            }
+        }
+    }
+}
+
+fn settle_post_nav_error(guard: u64) -> u64 {
+    if guard == 1 { 108 } else {
+        if guard == 3 { 512 } else {
+            if guard == 5 { 514 } else {
+                if guard == 7 { 103079215104 } else { 0 }
+            }
+        }
+    }
+}

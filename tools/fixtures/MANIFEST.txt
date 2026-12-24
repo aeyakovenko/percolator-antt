@@ -1,0 +1,90 @@
+Percolator ABI fixture package — manifest
+==========================================
+
+Fixture (generated, do not edit by hand)
+  path:        src/Abi.antt
+  sha256:      faee228aca584a5006a84e7d261e232c62c22adcc94eeb473eaf5c5e69d0d58d
+  size:        99423 bytes
+  contents:    44 named fx-* fixtures (insurance/vault operations, CPI metadata,
+               linked-Core paths and serialized-input layouts)
+
+Generator
+  path:        tools/gen_abi.py
+  input:       tools/ts_ix.json (percolator TypeScript client instructions;
+               regenerated from tools/ts_ix.ts — see README)
+  input sha256: 648e74a3380623519aa38e5bbfbb3f62a29a071ff95fa7d2f7ea0a0642f8b8f1
+
+Commands (from the repo root)
+  regenerate:  python3 tools/gen_abi.py
+  check:       python3 tools/gen_abi.py --check
+               Read-only. Regenerates the expected content in memory, prints the
+               SHA-256 digest of expected vs on-disk src/Abi.antt, never writes.
+               Exit codes: 0 = match, 1 = stale or missing, 2 = error.
+               (Missing is exit 1, not 2: a missing fixture is a fixture-state
+               failure like a stale one; 2 is reserved for tool errors such as
+               bad arguments or an unreadable file.)
+  sums:        sha256sum -c tools/fixtures/SHA256SUMS   (paths are repo-root relative)
+
+Toolchain pin
+  AnTT checker: rattle 6fd02fa (Solana-clawd-rattle main). Updated from 3237c14
+  via 33b943b8: the diff 3237c14..33b943b8 adds only the SolanaOS expiry port
+  (rattle/solanaos/, 7 new files, 211 insertions, no modifications or deletions),
+  and the diff 33b943b8..6fd02fa adds only 4 files, all under
+  rattle/solanaos/units/ (31 insertions, no modifications or deletions), so the
+  checker code is byte-identical between all three pins. The checker has not
+  been re-run against 6fd02fa in this change; a fresh `antt check` against the
+  new pin is the confirming step.
+
+Honest provenance note
+  The expected post-state bytes in src/Abi.antt are computed by tools/gen_abi.py
+  in Python, by re-following the percolator-lean handler code field-by-field —
+  they are NOT the output of running compiled Lean. The fixtures therefore check
+  agreement between the AnTT model and an independent Python re-implementation of
+  the Lean handlers: model/output agreement only, nothing about deployed
+  bytecode. Closing the compiled-Lean gap for Vault Op 9 (settle) is a separate,
+  later package.
+
+Vault Op 9 shared fixture (added by the Op 9 fixture package)
+  fixture:     tools/fixtures/op9/settle-positive.json
+               (format percolator-op9-fixture/1, id op9-settle-positive-v1)
+  sha256:      0d86e9224228d89755bd2c421283484468fc7c8752e74fd0e73e3cd3751a0ff9
+  size:        13297 bytes
+  contents:    One canonical positive-path SettleMaturedWithdrawVault run:
+               matured queue (pending 2500, unlock 100 <= slot 123), exact burn
+               of the full pending amount, payout min(live 2000, cap 1800) =
+               1800 via the Core Op 7 CPI to the receipt owner's token
+               account, queue cleared. Same scenario as the gen_abi.py
+               dbPvMatured ABI fixture, in shared (JSON) form.
+  checker:     python3 tools/check_op9_fixture.py --check
+               Read-only, never writes. Verifies the fixture's recorded
+               digests, re-derives the expected post-state byte-level from
+               the pre-state bytes (independent Python following of
+               src/Vault/Module.antt settle + percolator-lean pvExitCapLimit),
+               and cross-checks against the fx-pv-settle-* bytes in
+               src/Abi.antt. Exit codes: 0 = agree, 1 = mismatch, 2 = error.
+  provenance:  tools/fixtures/op9/README.md — including the Lean-side harness
+               interface and the honest status: percolator-lean has NO Op 9
+               handler (its PercolatorVault dispatch covers ops 0-8), so no
+               compiled-Lean run of this fixture exists yet; the Lean side is
+               staged, not executed. Model/output agreement only.
+
+Correction (2026-12-18): vault PDA bump 254 -> 253
+  The vault account in these fixtures stored pdaBump = 254 (offset 4).
+  That bump derives an on-curve PDA, which sol_create_program_address
+  rejects, so a settle against such a vault cannot make its payout CPI.
+  The canonical bump is 253 — it derives exactly the vaultAuthPda key the
+  settle instruction already carries (255 is on-curve too). Fixed at the
+  source: the shared vault() builder in tools/gen_abi.py now writes 253
+  (regenerating src/Abi.antt — the only change in its bytes is that one
+  byte, in every PercolatorVault fixture DB and vault post-state literal),
+  and the Op 9 fixture JSON above carries 253 in its vault pre- and
+  post-state bytes with recomputed digests. Found by the compiled-Lean
+  harness in Solizardking/percolator-lean (branch clawd/op9-settle-handler,
+  PR #2): with the recorded 254 bytes the post-states matched but the CPI
+  was blocked; with 253 the run is a full success (return 0, one CPI of
+  [7] ++ u64le(1800)). That harness has since been written and run, so the
+  "no Op 9 handler / not executed" status above is superseded for the
+  handler's own repo — the tracked Lean-side fixture copy lives there
+  under Op9Fixture/, digest-pinned to the sha256 above. Verified against
+  the compiled Lean harness; model/output agreement only — no claim
+  about deployed sBPF bytecode.

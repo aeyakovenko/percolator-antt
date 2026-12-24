@@ -1,0 +1,74 @@
+{
+  "schema": "percolator/crust-op9-tail-model/v1",
+  "scope": "Vault Op 9 paying tail: Core Op 7 instruction, local mock CPI, account rules, exit gate, rollback",
+  "crust_checkout_pin_verified": true,
+  "crust_pin": "d435a917441abc7323a6ace64787cc5f73b56006",
+  "reference_commit": "1c1f9414541822e4005f729cf5f044ca0394d94e",
+  "reference_functions": [
+    "settleCpi",
+    "settlePay",
+    "settleTail",
+    "exitGate"
+  ],
+  "svm_antt_commit_read": "0257302fc7e4acd4704ca69f3fd8af4973deaf75",
+  "svm_antt_functions": [
+    "invoke",
+    "okAll",
+    "okChange",
+    "restrict"
+  ],
+  "fixture_sha256": "0d86e9224228d89755bd2c421283484468fc7c8752e74fd0e73e3cd3751a0ff9",
+  "source_sha256": "7081a3d9281da1cfb5006500de75537f7c8647d0eff49e972dd906a01f3f2a8a",
+  "generated_python_sha256": "6e9e20823a763bccd57da34b33e58b4883a849b390daba671f65054eb13b537c",
+  "constants_traced": {
+    "F_capital": "src/Vault/Layout.antt:86",
+    "F_totalIm": "src/Vault/Layout.antt:88",
+    "F_totalLockedMm": "src/Vault/Layout.antt:84",
+    "MAX_LEGS": "src/Vault/Layout.antt:12",
+    "OP_WITHDRAW_COLLATERAL": "src/Core.antt:49",
+    "arithmeticOverflow": "src/Errors.antt:17",
+    "imCapExceeded": "src/Vault/Layout.antt:24",
+    "invalidParams": "src/Errors.antt:25"
+  },
+  "oracle": "literal transcription of the AnTT tail and svm-antt invoke over account maps",
+  "checks": {
+    "scenarios": {
+      "fixture with coreNop": "ok",
+      "mock withdraw succeeds": "ok",
+      "zero payout skips Core": "ok",
+      "zero payout skips the IM cap": "ok",
+      "eight trailing markets": "ok",
+      "nine trailing markets": "0x67",
+      "Core fails insufficientFunds": "0x6c",
+      "Core fails custom code": "0x1771",
+      "Core changes read-only authority": "0x1f00000000",
+      "Core changes unpassed vault: discarded": "ok",
+      "Core drains caller-owned writable account": "0x1f00000000",
+      "Core credits caller-owned writable account": "ok",
+      "exit gate: IM cap after payout": "0x1fe",
+      "exit gate: same portfolio without the debit": "ok",
+      "exit gate: IM exactly at the cap": "ok",
+      "exit gate: IM one unit of capital under the cap": "0x1fe",
+      "exit gate: capital plus locked overflows": "0x1800000000",
+      "exit gate: capital plus locked is exactly u64 max": "ok",
+      "exit gate overflow also guards a zero payout": "0x1800000000"
+    },
+    "account_meta_trails_checked": 9,
+    "random_cases": 3000,
+    "random_outcomes": {
+      "0x1800000000": 374,
+      "0x1f00000000": 92,
+      "0x1fe": 107,
+      "0x27677ee0": 233,
+      "0x67": 900,
+      "0x6c": 593,
+      "ok": 701
+    }
+  },
+  "core_program_executed": false,
+  "token_program_executed": false,
+  "runtime_executed": false,
+  "upstream_executable_replayed": false,
+  "sbf_executed": false,
+  "deployed": false
+}

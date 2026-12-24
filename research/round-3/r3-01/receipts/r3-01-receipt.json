@@ -1,0 +1,551 @@
+{
+  "backends_agree": "interpreter and generated Python agreed on every call",
+  "bounded_exploration": {
+    "exhaustive_only_within_bounds": true,
+    "joint_invariant_held_everywhere": true,
+    "max_amount": 3,
+    "max_value": 6,
+    "permitted_transitions_checked": 212,
+    "reachable_states": 28,
+    "rejected_steps_checked": 226
+  },
+  "crust_checkout_clean": true,
+  "crust_checkout_pin_verified": true,
+  "crust_checkout_revision": "c8009ac2f029bca4f25b2b2aa874b8e5f329ecc9",
+  "crust_pin": "c8009ac2f029bca4f25b2b2aa874b8e5f329ecc9",
+  "evidence_kind": {
+    "joint_state": "finite fixture replay plus bounded exhaustive enumeration in the Crust interpreter and generated Python; not a theorem",
+    "single_program": "Z3 proofs over the compiled sBPF of each ledger program, for every input, of the rules written in it"
+  },
+  "faulty_single_sided_steps": {
+    "attempted": 138,
+    "broke_joint": 138,
+    "kept_both_local": 138,
+    "rejected_by_guard": 114
+  },
+  "fixture_counts": {
+    "accepted_steps": 11,
+    "faulty_steps_detected": 3,
+    "rejected_steps": 9,
+    "trace_steps": 20
+  },
+  "generated_python_sha256": "b85ad2042f3d1808df42d4e7b8920b49313ddfeb38c9636123e01a2bad48dc0d",
+  "not_established": [
+    "No theorem about upstream Percolator, Lean-SVM or any deployed program.",
+    "No statement about actual CPI behavior, runtime account rules, signers or reentrancy.",
+    "The joint step is modeled as one atomic function; Crust program syntax cannot call another program.",
+    "Bounded enumeration is exhaustive only inside the stated bounds."
+  ],
+  "python": "3.12.15",
+  "schema": "crust-r3/joint-invariant-receipt/v1",
+  "single_program_proofs": {
+    "market_ledger": {
+      "bytes_status": "proved",
+      "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+      "elf_bytes": 1976,
+      "elf_sha256": "b98afcb67ecf5850b1128551cd51d5b2350a62cb731d750fbae1403d705c312a",
+      "exit_code": 0,
+      "limits": [
+        "Proves the compiled instructions against the meaning of the source, and the rules written in it.",
+        "A rule you did not write is not checked.",
+        "A 'once' rule holds for as long as the account exists. Lean checks the step from single calls to any number of calls; that the two proved facts are the ones the theorem asks for is read off by hand.",
+        "Trusts this checker's model of sBPF, Z3's refutations, Solana's input layout and the runtime's rollback on error.",
+        "Does not cover compute limits, the loader, or whether the specification is what a user wants.",
+        "An automated check, not an audit."
+      ],
+      "receipt_source_sha256": "8054fdab1bbc5a9ce833535c7e373fb9a389180f5bf30b3334417692f5f22be2",
+      "rules": [
+        {
+          "instruction": "create",
+          "rule": "always held <= seen_issued (market: Market)",
+          "status": "proved"
+        },
+        {
+          "instruction": "note_deposit",
+          "rule": "ensure market.held == old(market.held)",
+          "status": "proved"
+        },
+        {
+          "instruction": "note_deposit",
+          "rule": "always held <= seen_issued (market: Market)",
+          "status": "proved"
+        },
+        {
+          "instruction": "note_withdraw",
+          "rule": "ensure market.held == old(market.held)",
+          "status": "proved"
+        },
+        {
+          "instruction": "note_withdraw",
+          "rule": "always held <= seen_issued (market: Market)",
+          "status": "proved"
+        },
+        {
+          "instruction": "receive_from_pool",
+          "rule": "ensure market.seen_issued == old(market.seen_issued)",
+          "status": "proved"
+        },
+        {
+          "instruction": "receive_from_pool",
+          "rule": "always held <= seen_issued (market: Market)",
+          "status": "proved"
+        },
+        {
+          "instruction": "return_to_pool",
+          "rule": "ensure market.seen_issued == old(market.seen_issued)",
+          "status": "proved"
+        },
+        {
+          "instruction": "return_to_pool",
+          "rule": "always held <= seen_issued (market: Market)",
+          "status": "proved"
+        }
+      ],
+      "rules_proved": 9,
+      "rules_total": 9,
+      "source_sha256": "8054fdab1bbc5a9ce833535c7e373fb9a389180f5bf30b3334417692f5f22be2",
+      "status": "proved",
+      "z3": "5.5.0"
+    },
+    "pool_ledger": {
+      "bytes_status": "proved",
+      "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+      "elf_bytes": 2032,
+      "elf_sha256": "c375cee846df7ed1232a6f0d1e0c7ef7cec1e5dffa5563ae313e4e2ec066818d",
+      "exit_code": 0,
+      "limits": [
+        "Proves the compiled instructions against the meaning of the source, and the rules written in it.",
+        "A rule you did not write is not checked.",
+        "A 'once' rule holds for as long as the account exists. Lean checks the step from single calls to any number of calls; that the two proved facts are the ones the theorem asks for is read off by hand.",
+        "Trusts this checker's model of sBPF, Z3's refutations, Solana's input layout and the runtime's rollback on error.",
+        "Does not cover compute limits, the loader, or whether the specification is what a user wants.",
+        "An automated check, not an audit."
+      ],
+      "receipt_source_sha256": "839aa73e130eb64fa7eb47c6ded8fd9fb508c49655d5c81573f831f30f1a551e",
+      "rules": [
+        {
+          "instruction": "create",
+          "rule": "always cash <= issued (pool: Pool)",
+          "status": "proved"
+        },
+        {
+          "instruction": "deposit",
+          "rule": "ensure pool.cash == old(pool.cash) + amount",
+          "status": "proved"
+        },
+        {
+          "instruction": "deposit",
+          "rule": "ensure pool.issued == old(pool.issued) + amount",
+          "status": "proved"
+        },
+        {
+          "instruction": "deposit",
+          "rule": "always cash <= issued (pool: Pool)",
+          "status": "proved"
+        },
+        {
+          "instruction": "withdraw",
+          "rule": "ensure old(pool.cash) - pool.cash == amount",
+          "status": "proved"
+        },
+        {
+          "instruction": "withdraw",
+          "rule": "always cash <= issued (pool: Pool)",
+          "status": "proved"
+        },
+        {
+          "instruction": "lend_to_market",
+          "rule": "ensure pool.issued == old(pool.issued)",
+          "status": "proved"
+        },
+        {
+          "instruction": "lend_to_market",
+          "rule": "always cash <= issued (pool: Pool)",
+          "status": "proved"
+        },
+        {
+          "instruction": "receive_from_market",
+          "rule": "ensure pool.issued == old(pool.issued)",
+          "status": "proved"
+        },
+        {
+          "instruction": "receive_from_market",
+          "rule": "always cash <= issued (pool: Pool)",
+          "status": "proved"
+        }
+      ],
+      "rules_proved": 10,
+      "rules_total": 10,
+      "source_sha256": "839aa73e130eb64fa7eb47c6ded8fd9fb508c49655d5c81573f831f30f1a551e",
+      "status": "proved",
+      "z3": "5.5.0"
+    }
+  },
+  "slot": "R3-01",
+  "sources": {
+    "fixtures.json": "3bb4267adebd636977ec2b9f54ba434c98ae14853f5cfdd4cfb15454a03fe560",
+    "joint_model.crust": "2c16172ea0c13cde05f0d0d189d397e9af21c75c240ece26fc779f3a4ceb04b9",
+    "market_ledger.crust": "8054fdab1bbc5a9ce833535c7e373fb9a389180f5bf30b3334417692f5f22be2",
+    "pool_ledger.crust": "839aa73e130eb64fa7eb47c6ded8fd9fb508c49655d5c81573f831f30f1a551e",
+    "run_r3_01.py": "0325c2f85e99a84e0ab8c8f970de7a274b4c2b6163158e948ce0da26c826b226"
+  },
+  "status": "proposed research, not funded or activated",
+  "traces": [
+    {
+      "id": "ordinary-lifecycle",
+      "steps": [
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            100,
+            100,
+            0,
+            100
+          ],
+          "step": [
+            1,
+            100
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            3,
+            40
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            5,
+            0
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            75,
+            100,
+            25,
+            100
+          ],
+          "step": [
+            4,
+            15
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            50,
+            75,
+            25,
+            75
+          ],
+          "step": [
+            2,
+            25
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            75,
+            75,
+            0,
+            75
+          ],
+          "step": [
+            4,
+            25
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "step": [
+            2,
+            75
+          ]
+        }
+      ]
+    },
+    {
+      "id": "rejected-inputs-leave-state-unchanged",
+      "steps": [
+        {
+          "error": 2,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            1,
+            0
+          ]
+        },
+        {
+          "error": 3,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            2,
+            61
+          ]
+        },
+        {
+          "error": 3,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            3,
+            61
+          ]
+        },
+        {
+          "error": 4,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            4,
+            41
+          ]
+        },
+        {
+          "error": 1,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            9,
+            1
+          ]
+        },
+        {
+          "error": 1,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            0,
+            1
+          ]
+        },
+        {
+          "error": 2,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            3,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "id": "overflow-rejected",
+      "steps": [
+        {
+          "error": 6,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            18446744073709551615,
+            18446744073709551615,
+            0,
+            18446744073709551615
+          ],
+          "step": [
+            1,
+            1
+          ]
+        },
+        {
+          "error": 0,
+          "joint_ok": true,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "step": [
+            2,
+            18446744073709551615
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty-single-sided-lend-breaks-joint-only",
+      "steps": [
+        {
+          "error": 0,
+          "joint_ok": false,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            50,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            6,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty-single-sided-return-breaks-joint-only",
+      "steps": [
+        {
+          "error": 0,
+          "joint_ok": false,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            60,
+            100,
+            30,
+            100
+          ],
+          "step": [
+            7,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "faulty-withdraw-desyncs-market-copy",
+      "steps": [
+        {
+          "error": 0,
+          "joint_ok": false,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            50,
+            90,
+            40,
+            100
+          ],
+          "step": [
+            8,
+            10
+          ]
+        }
+      ]
+    },
+    {
+      "id": "receiving-ledger-guard-on-broken-joint-state",
+      "steps": [
+        {
+          "error": 7,
+          "joint_ok": false,
+          "market_local_ok": true,
+          "pool_local_ok": true,
+          "state": [
+            80,
+            100,
+            40,
+            100
+          ],
+          "step": [
+            4,
+            30
+          ]
+        }
+      ]
+    }
+  ],
+  "upstream_reference": "https://github.com/aeyakovenko/lean-svm/issues/248"
+}

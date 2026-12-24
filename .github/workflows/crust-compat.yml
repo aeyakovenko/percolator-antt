@@ -1,0 +1,50 @@
+name: Crust compatibility receipt
+# Fork-only cross-check. On a change to the AnTT model, the Crust ports or their receipts, replays
+# every pinned model lane, requires the committed receipts and COMPAT-REPORT.md to be current, and
+# writes a short pass/fail receipt to the job summary. Model agreement only; nothing here runs the
+# upstream AnTT executable, Core or sBPF. Both actions and the Crust compiler are pinned by SHA.
+on:
+  pull_request:
+    paths:
+      - 'crust/**'
+      - 'src/**'
+      - 'tools/fixtures/**'
+      - 'shared-fixtures/**'
+      - '.github/workflows/crust-compat.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compat:
+    if: github.repository == 'Solizardking/percolator-crust'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          repository: Solizardking/Crust
+          ref: d435a917441abc7323a6ace64787cc5f73b56006
+          path: .ci-crust
+          persist-credentials: false
+      - name: Replay all seven model lanes against the committed receipts
+        id: lanes
+        run: python3 -I -B crust/verify_op9_receipts.py --crust-home .ci-crust --out-dir "$RUNNER_TEMP/receipts"
+      - name: Require the compatibility report to be current
+        id: report
+        run: python3 -I -B crust/compat_report.py --check
+      - name: Write the receipt
+        if: always()
+        run: |
+          {
+            echo "### Crust compatibility receipt"
+            echo "- head: \`$GITHUB_SHA\`"
+            echo "- Crust compiler pin: \`d435a917441abc7323a6ace64787cc5f73b56006\`"
+            echo "- seven model lanes replay to the committed receipts: **${{ steps.lanes.outcome }}**"
+            echo "- COMPAT-REPORT.md current: **${{ steps.report.outcome }}**"
+            echo "- scope: model agreement only; no AnTT executable, Core or sBPF run"
+          } >> "$GITHUB_STEP_SUMMARY"

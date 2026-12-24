@@ -1,0 +1,55 @@
+// R3-02 single-program Z3 proof model: sequential share-burn withdrawal pool ledger.
+// Status: proposed research, not funded. Offline synthetic model; holds no tokens or SOL.
+// Not an audit and makes no claim about live liquidity or full Percolator correctness.
+//
+// Models conservation and live-ratio floor payout on share burn (synthetic
+// percolator-lean#443 shape). Proves that burning the final remaining shares drains
+// remaining cash to zero. Per-participant exit masks are checked in accounting_model.crust.
+program r3_share_pool_ledger;
+
+account SharePool {
+    initial_cash: u64,
+    initial_shares: u64,
+    paid_total: u64,
+    cash_remaining: u64,
+    shares_remaining: u64,
+
+    always paid_total + cash_remaining == initial_cash;
+    always shares_remaining <= initial_shares;
+}
+
+instruction create(pool: new SharePool) {
+    pool.initial_cash = 0;
+    pool.initial_shares = 0;
+    pool.paid_total = 0;
+    pool.cash_remaining = 0;
+    pool.shares_remaining = 0;
+}
+
+instruction seed_pool(pool: mut SharePool, cash: u64, shares: u64) {
+    require pool.initial_shares == 0;
+    require pool.initial_cash == 0;
+    require cash > 0;
+    require shares > 0;
+    pool.initial_cash = cash;
+    pool.initial_shares = shares;
+    pool.paid_total = 0;
+    pool.cash_remaining = cash;
+    pool.shares_remaining = shares;
+
+    ensure pool.cash_remaining == cash;
+    ensure pool.shares_remaining == shares;
+}
+
+instruction withdraw_shares(pool: mut SharePool, shares: u64) {
+    require shares > 0;
+    require shares <= pool.shares_remaining;
+    let payout = muldiv(pool.cash_remaining, shares, pool.shares_remaining);
+    require payout <= pool.cash_remaining;
+    pool.paid_total = pool.paid_total + payout;
+    pool.cash_remaining = pool.cash_remaining - payout;
+    pool.shares_remaining = pool.shares_remaining - shares;
+
+    ensure pool.paid_total - old(pool.paid_total) == old(pool.cash_remaining) - pool.cash_remaining;
+    ensure shares < old(pool.shares_remaining) || pool.cash_remaining == 0;
+}

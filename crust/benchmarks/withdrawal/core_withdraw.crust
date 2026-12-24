@@ -1,0 +1,31 @@
+// The arithmetic of Percolator Core op 7 (WithdrawCollateral), written once.
+// Written from `withdrawComputeSpec` in percolator-lean, Percolator/Core/Impl/Withdraw.lean:86-93.
+// It keeps the record only. It does not move tokens, and it does not check that marks are fresh.
+program core_withdraw;
+
+account Book {
+    owner: key,
+    free_cap: u64,    // PortfolioHeader.capital
+    locked_mm: u64,   // PortfolioHeader.totalLockedMm
+    total_im: u64,    // PortfolioHeader.totalIm
+    tot_cap: u64,     // Dex.totalCapital
+    vault_bal: u64,   // Dex.vaultBalance
+
+    always owner == old(owner);
+}
+
+instruction withdraw(book: mut Book, owner: signer, amount: u64) {
+    require owner == book.owner;
+    require amount > 0;
+    require amount <= book.free_cap;
+    require book.free_cap - amount + book.locked_mm >= book.total_im;
+    book.free_cap = book.free_cap - amount;
+    book.tot_cap = book.tot_cap - amount;
+    book.vault_bal = book.vault_bal - amount;
+
+    ensure book.free_cap == old(book.free_cap) - amount;
+    ensure book.tot_cap == old(book.tot_cap) - amount;
+    ensure book.vault_bal == old(book.vault_bal) - amount;
+    ensure book.free_cap + book.locked_mm >= book.total_im;
+    ensure book.locked_mm == old(book.locked_mm) && book.total_im == old(book.total_im);
+}

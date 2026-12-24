@@ -1,0 +1,250 @@
+{
+  "schema": "percolator/crust-ins-depwd-model/v1",
+  "scope": "InsuranceModule Op 1 Deposit and Op 2 Withdraw, with the Core CPI under svm-antt invoke, over recorded Abi.antt literals and mock Core programs",
+  "crust_checkout_pin_verified": true,
+  "crust_pin": "d435a917441abc7323a6ace64787cc5f73b56006",
+  "reference_commit": "1c1f9414541822e4005f729cf5f044ca0394d94e",
+  "svm_antt_commit_read": "0257302fc7e4acd4704ca69f3fd8af4973deaf75",
+  "reference_functions": [
+    "depositChecks",
+    "depositEffects",
+    "depositCpi",
+    "deposit",
+    "withdrawChecks",
+    "wLocal",
+    "wQueue",
+    "payChecks",
+    "withdrawCpi",
+    "withdraw"
+  ],
+  "svm_antt_functions": [
+    "invoke",
+    "okAll",
+    "okChange",
+    "restrict",
+    "capLimit",
+    "consume"
+  ],
+  "abi_sha256": "faee228aca584a5006a84e7d261e232c62c22adcc94eeb473eaf5c5e69d0d58d",
+  "source_sha256": {
+    "ins_depwd.crust": "1358cca06c2a2b5e2078444d52e89b066d28c05fc1144d23607444dd9070e23a"
+  },
+  "generated_python_sha256": "dfae667de875679e6bce42aa9029aba9e15e961a358af6831b757d4b065704f6",
+  "constants_traced": {
+    "BPS_DEN": "src/Core.antt:15",
+    "DEAD_INS_SHARES": "src/Ins/Layout.antt:12",
+    "MAGIC_INS_POOL": "src/Ins/Layout.antt:6",
+    "MAGIC_INS_RECPT": "src/Ins/Layout.antt:8",
+    "MAGIC_MARKET": "src/Core.antt:9",
+    "MKT_SIZE": "src/Core.antt:18",
+    "M_buffer": "src/Core.antt:36",
+    "M_insFronted": "src/Core.antt:32",
+    "M_insurance": "src/Core.antt:30",
+    "M_magic": "src/Core.antt:20",
+    "M_marketId": "src/Core.antt:26",
+    "M_maxFrontBps": "src/Core.antt:24",
+    "M_status": "src/Core.antt:22",
+    "OP_DEPOSIT_BUFFER": "src/Core.antt:55",
+    "OP_DEPOSIT_INSURANCE": "src/Core.antt:51",
+    "OP_WITHDRAW_BUFFER": "src/Core.antt:57",
+    "OP_WITHDRAW_INSURANCE": "src/Core.antt:53",
+    "POOL_SIZE": "src/Ins/Layout.antt:46",
+    "P_cooldownSlots": "src/Ins/Layout.antt:52",
+    "P_dex": "src/Ins/Layout.antt:58",
+    "P_magic": "src/Ins/Layout.antt:48",
+    "P_market": "src/Ins/Layout.antt:60",
+    "P_marketId": "src/Ins/Layout.antt:66",
+    "P_percolatorProg": "src/Ins/Layout.antt:56",
+    "P_poolKind": "src/Ins/Layout.antt:50",
+    "P_quoteMint": "src/Ins/Layout.antt:62",
+    "P_totalShares": "src/Ins/Layout.antt:54",
+    "P_withdrawDelaySlots": "src/Ins/Layout.antt:64",
+    "REC_SIZE": "src/Ins/Layout.antt:70",
+    "R_exitCap": "src/Ins/Layout.antt:92",
+    "R_lastDepositBucket": "src/Ins/Layout.antt:74",
+    "R_lastDepositSlot": "src/Ins/Layout.antt:82",
+    "R_magic": "src/Ins/Layout.antt:72",
+    "R_minShares": "src/Ins/Layout.antt:94",
+    "R_owner": "src/Ins/Layout.antt:80",
+    "R_pending": "src/Ins/Layout.antt:84",
+    "R_pool": "src/Ins/Layout.antt:78",
+    "R_requestSlot": "src/Ins/Layout.antt:90",
+    "R_shares": "src/Ins/Layout.antt:76",
+    "R_startSlot": "src/Ins/Layout.antt:88",
+    "R_unlock": "src/Ins/Layout.antt:86",
+    "STATUS_ACTIVE": "src/Core.antt:11",
+    "aliasedAccounts": "src/Errors.antt:29",
+    "arithmeticOverflow": "src/Errors.antt:17",
+    "cooldownActive": "src/Ins/Layout.antt:26",
+    "dexMismatchI": "src/Ins/Layout.antt:18",
+    "illegalOwner": "src/Errors.antt:15",
+    "insufficientFunds": "src/Errors.antt:27",
+    "invalidAccountData": "src/Errors.antt:9",
+    "invalidInstructionData": "src/Errors.antt:7",
+    "invalidMagic": "src/Errors.antt:21",
+    "invalidParams": "src/Errors.antt:25",
+    "invalidStatus": "src/Errors.antt:23",
+    "invalidTokenProg": "src/Errors.antt:41",
+    "marketMismatch": "src/Errors.antt:31",
+    "minPayoutNotMet": "src/Ins/Layout.antt:42",
+    "minSharesNotMet": "src/Ins/Layout.antt:32",
+    "mintMismatchI": "src/Ins/Layout.antt:22",
+    "missingRequiredSignature": "src/Errors.antt:11",
+    "mktMismatch": "src/Ins/Layout.antt:20",
+    "nonzeroState": "src/Errors.antt:39",
+    "ownerMismatch": "src/Errors.antt:33",
+    "poolMismatch": "src/Ins/Layout.antt:24",
+    "poolWipedOut": "src/Ins/Layout.antt:28",
+    "progMismatch": "src/Ins/Layout.antt:16",
+    "withdrawExceedsRequest": "src/Ins/Layout.antt:36",
+    "withdrawNotRequested": "src/Ins/Layout.antt:34",
+    "withdrawTimerActive": "src/Ins/Layout.antt:38"
+  },
+  "oracle": "literal transcription of the AnTT lists and svm-antt invoke over account maps",
+  "core_programs": [
+    "coreNop",
+    "coreFail",
+    "coreRef (src/Ins/Promises.antt)",
+    "synthetic coreRef variants that break the CPI account rules"
+  ],
+  "not_covered": [
+    "Op 0 InitPool",
+    "fx-linked-* (coreProgram over the token program)",
+    "executable flags",
+    "PDA derivation and signer seeds",
+    "the real Core program"
+  ],
+  "checks": {
+    "recorded_fixtures": {
+      "fx-ins-deposit-receipt": {
+        "account": 1,
+        "bytes_sha256": "0646452727544105b8adf20020fffdd93884df2d70598ba54857a50ae76fefa0",
+        "matched": true
+      },
+      "fx-ins-deposit-pool": {
+        "account": "pool",
+        "bytes_sha256": "0ac28a923c55f940535ad566a8f9bbe041a106aa52f8b30640ec3acdfba143ef",
+        "matched": true
+      },
+      "fx-ins-deposit-fresh": {
+        "account": 1,
+        "bytes_sha256": "5d87e3cac2548a3b1974f2c5d5344fbee19a61fdb2b7c0d5b2a557ee7842c7d6",
+        "matched": true
+      },
+      "fx-ins-withdraw-receipt": {
+        "account": 1,
+        "bytes_sha256": "b8c8a94956db4fbc5b7a88e3cb968727bc6c7f4ba1c363c8054ce6ccb4ea2b88",
+        "matched": true
+      },
+      "fx-ins-withdraw-pool": {
+        "account": "pool",
+        "bytes_sha256": "b7fc3f96c81d82d7c501f9e00c8f1fe67ee6a0fb12fc6c642bb9093f34252ccd",
+        "matched": true
+      },
+      "fx-ins-withdraw-paid": {
+        "account": 5,
+        "bytes_sha256": "f5733bc1d04b6298c10788571d2b93e297d0dcb34f12c5335fb7b72c416da01c",
+        "matched": true
+      },
+      "fx-ins-withdraw-paid-receipt": {
+        "account": 1,
+        "bytes_sha256": "b8c8a94956db4fbc5b7a88e3cb968727bc6c7f4ba1c363c8054ce6ccb4ea2b88",
+        "matched": true
+      },
+      "fx-ins-deposit-fresh-unsigned": {
+        "code": 34359738368,
+        "matched": true
+      },
+      "fx-ins-withdraw-min": {
+        "code": 515,
+        "matched": true
+      },
+      "fx-cpi-deposit": {
+        "matched": true
+      },
+      "fx-cpi-deposit-meta": {
+        "matched": true
+      },
+      "fx-cpi-withdraw": {
+        "matched": true
+      },
+      "fx-cpi-withdraw-meta": {
+        "matched": true
+      }
+    },
+    "ordered_failure_cases": {
+      "deposit": 3192,
+      "withdraw": 2550
+    },
+    "ordered_outcomes": {
+      "deposit:1": 22,
+      "deposit:100": 111,
+      "deposit:101": 58,
+      "deposit:103": 255,
+      "deposit:103079215104": 70,
+      "deposit:109": 209,
+      "deposit:110": 60,
+      "deposit:111": 28,
+      "deposit:120": 75,
+      "deposit:12884901888": 316,
+      "deposit:133143986176": 22,
+      "deposit:17179869184": 1074,
+      "deposit:34359738368": 129,
+      "deposit:500": 73,
+      "deposit:501": 70,
+      "deposit:502": 68,
+      "deposit:503": 66,
+      "deposit:504": 30,
+      "deposit:508": 83,
+      "deposit:510": 39,
+      "deposit:77309411328": 202,
+      "deposit:ok": 132,
+      "withdraw:1": 40,
+      "withdraw:100": 80,
+      "withdraw:103": 58,
+      "withdraw:103079215104": 53,
+      "withdraw:108": 54,
+      "withdraw:109": 193,
+      "withdraw:111": 64,
+      "withdraw:119": 118,
+      "withdraw:120": 23,
+      "withdraw:12884901888": 188,
+      "withdraw:133143986176": 18,
+      "withdraw:17179869184": 532,
+      "withdraw:34359738368": 88,
+      "withdraw:500": 79,
+      "withdraw:501": 76,
+      "withdraw:502": 74,
+      "withdraw:503": 72,
+      "withdraw:504": 66,
+      "withdraw:505": 53,
+      "withdraw:511": 47,
+      "withdraw:512": 91,
+      "withdraw:513": 42,
+      "withdraw:515": 10,
+      "withdraw:77309411328": 156,
+      "withdraw:ok": 275
+    },
+    "random_sequences": 300,
+    "random_steps": 1321,
+    "random_outcomes": {
+      "deposit:1": 110,
+      "deposit:103": 211,
+      "deposit:103079215104": 29,
+      "deposit:508": 48,
+      "deposit:510": 30,
+      "deposit:ok": 223,
+      "withdraw:1": 47,
+      "withdraw:108": 134,
+      "withdraw:505": 16,
+      "withdraw:511": 50,
+      "withdraw:512": 120,
+      "withdraw:ok": 303
+    },
+    "arithmetic_edge_cases": 2013
+  },
+  "upstream_executable_replayed": false,
+  "core_program_executed": false,
+  "sbf_executed": false,
+  "deployed": false
+}

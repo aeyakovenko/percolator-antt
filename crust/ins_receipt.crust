@@ -1,0 +1,171 @@
+// Offline model of the InsuranceModule's CPI-free receipt lifecycle:
+// Op 3 CloseReceipt, Op 4 RequestWithdraw, Op 5 CancelWithdraw, and the
+// entrypoint's dispatch on the first instruction byte.
+//
+// Reference: https://github.com/aeyakovenko/percolator-antt/blob/1c1f9414541822e4005f729cf5f044ca0394d94e/src/Prog/Ins.antt
+// (closeL, cancelL, requestL, insL), which `perc.Ins.Module` takes as the model
+// for Ops 4 and 5 and mirrors for Op 3.
+//
+// The check functions return the 1-based position of the first failed guard in
+// upstream order, or zero. Inputs are scalars; 32-byte keys arrive as
+// identifiers that are equal exactly when the keys are. Fields behind a failed
+// size guard are never consulted.
+
+fn sat_add(a: u64, b: u64) -> u64 {
+    if a <= U64_MAX - b { a + b } else { U64_MAX }
+}
+
+// `mulDivF` succeeds iff floor(a * b / d) fits in 64 bits (d is nonzero here).
+// floor(a * b / d) = (a / d) * b + floor((a % d) * b / d), and the second term
+// is below b, so only the first product and the sum can overflow.
+fn muldiv_fits(a: u64, b: u64, d: u64) -> bool {
+    let whole = a / d;
+    let part = muldiv(a % d, b, d);
+    if whole == 0 { true }
+    else if b > U64_MAX / whole { false }
+    else { whole * b <= U64_MAX - part }
+}
+
+// ---- the entrypoint ---------------------------------------------------------------
+// 0 when the byte routes to a CPI-free handler (3, 4, 5); otherwise the error.
+// Ops 0-2 (InitPool, Deposit, Withdraw) need CPI: the CPI-free program refuses them
+// with invalidInstruction, like any unknown op.
+fn dispatch_error(ix_len: u64, op: u64) -> u64 {
+    if ix_len < 1 { 12884901888 }
+    else if op == 3 || op == 4 || op == 5 { 0 }
+    else { 123 }
+}
+
+// ---- Op 3 CloseReceipt: closeL (11 guards) -----------------------------------------
+fn close_check(n_accs: u64, dup1: bool, w_receipt: bool, w_owner: bool, owner_signs: bool,
+    receipt_owner: u64, prog: u64, receipt_len: u64, receipt_magic: u64,
+    receipt_owner_key: u64, key_owner: u64, shares: u64,
+    owner_lamports: u64, receipt_lamports: u64) -> u64 {
+    if n_accs < 2 { 1 }
+    else if dup1 { 2 }
+    else if !w_receipt { 3 }
+    else if !w_owner { 4 }
+    else if !owner_signs { 5 }
+    else if receipt_owner != prog { 6 }
+    else if receipt_len != 136 { 7 }
+    else if receipt_magic != 1381191241 { 8 }
+    else if receipt_owner_key != key_owner { 9 }
+    else if shares != 0 { 10 }
+    else if owner_lamports > U64_MAX - receipt_lamports { 11 }
+    else { 0 }
+}
+
+fn close_error(guard: u64) -> u64 {
+    if guard == 1 { 47244640256 }
+    else if guard == 2 { 109 }
+    else if guard == 3 || guard == 4 || guard == 7 { 17179869184 }
+    else if guard == 5 { 34359738368 }
+    else if guard == 6 { 77309411328 }
+    else if guard == 8 { 100 }
+    else if guard == 9 { 111 }
+    else if guard == 10 { 509 }
+    else if guard == 11 { 103079215104 }
+    else { 0 }
+}
+
+// The receipt's data is zeroed and stamped closed; its rent moves to the owner.
+fn close_magic() -> u64 { 1145389380 }
+fn close_owner_lamports(owner_lamports: u64, receipt_lamports: u64) -> u64 { owner_lamports + receipt_lamports }
+
+// ---- Op 5 CancelWithdraw: cancelL (8 guards) ---------------------------------------
+fn cancel_check(n_accs: u64, dup1: bool, w_receipt: bool, owner_signs: bool,
+    receipt_owner: u64, prog: u64, receipt_len: u64, receipt_magic: u64,
+    receipt_owner_key: u64, key_owner: u64) -> u64 {
+    if n_accs < 2 { 1 }
+    else if dup1 { 2 }
+    else if !w_receipt { 3 }
+    else if !owner_signs { 4 }
+    else if receipt_owner != prog { 5 }
+    else if receipt_len != 136 { 6 }
+    else if receipt_magic != 1381191241 { 7 }
+    else if receipt_owner_key != key_owner { 8 }
+    else { 0 }
+}
+
+fn cancel_error(guard: u64) -> u64 {
+    if guard == 1 { 47244640256 }
+    else if guard == 2 { 109 }
+    else if guard == 3 || guard == 6 { 17179869184 }
+    else if guard == 4 { 34359738368 }
+    else if guard == 5 { 77309411328 }
+    else if guard == 7 { 100 }
+    else if guard == 8 { 111 }
+    else { 0 }
+}
+
+// Cancel clears pending, request slot, unlock and exit cap, and restamps the start slot.
+
+// ---- Op 4 RequestWithdraw: requestL (23 guards) ------------------------------------
+// first_dup is the first account index in 1..3 that repeats an earlier key, or 4.
+fn request_check(n_accs: u64, first_dup: u64, ix_len: u64, w_receipt: bool, owner_signs: bool,
+    pool_owner: u64, prog: u64, pool_len: u64, pool_magic: u64,
+    receipt_owner: u64, receipt_len: u64, receipt_magic: u64,
+    receipt_pool: u64, key_pool: u64, receipt_owner_key: u64, key_owner: u64,
+    req: u64, delay: u64, key_mkt: u64, pool_mkt: u64, total: u64,
+    shares: u64, pending: u64, nav: u64, slot: u64) -> u64 {
+    if n_accs < 4 { 1 }
+    else if first_dup <= 3 { 1 + first_dup }
+    else if ix_len < 9 { 5 }
+    else if !w_receipt { 6 }
+    else if !owner_signs { 7 }
+    else if pool_owner != prog { 8 }
+    else if pool_len < 168 { 9 }
+    else if pool_magic != 1347636809 { 10 }
+    else if receipt_owner != prog { 11 }
+    else if receipt_len != 136 { 12 }
+    else if receipt_magic != 1381191241 { 13 }
+    else if receipt_pool != key_pool { 14 }
+    else if receipt_owner_key != key_owner { 15 }
+    else if req == 0 { 16 }
+    else if delay == 0 { 17 }
+    else if key_mkt != pool_mkt { 18 }
+    else if total == 0 { 19 }
+    else if req > shares { 20 }
+    else if pending != 0 { 21 }
+    else if !muldiv_fits(req, nav, total) { 22 }
+    else if slot > U64_MAX - delay { 23 }
+    else { 0 }
+}
+
+fn request_error(guard: u64) -> u64 {
+    if guard == 1 { 47244640256 }
+    else if guard >= 2 && guard <= 4 { 109 }
+    else if guard == 5 { 12884901888 }
+    else if guard == 6 || guard == 9 || guard == 12 { 17179869184 }
+    else if guard == 7 { 34359738368 }
+    else if guard == 8 || guard == 11 { 77309411328 }
+    else if guard == 10 || guard == 13 { 100 }
+    else if guard == 14 { 504 }
+    else if guard == 15 { 111 }
+    else if guard == 16 || guard == 17 { 103 }
+    else if guard == 18 { 502 }
+    else if guard == 19 { 119 }
+    else if guard == 20 { 108 }
+    else if guard == 21 { 514 }
+    else if guard == 22 || guard == 23 { 103079215104 }
+    else { 0 }
+}
+
+// NAV at request: zero unless the market account is a live Core market of the
+// pool's bound instance (owner = the pool's Percolator program, at least 464
+// bytes, market magic, same market id). Then I + F saturated for an insurance
+// pool (kind 0), or B for a buffer pool (any other kind byte).
+fn request_nav(live: bool, kind: u64, insurance: u64, fronted: u64, buffer: u64) -> u64 {
+    if !live { 0 }
+    else if kind == 0 { sat_add(insurance, fronted) }
+    else { buffer }
+}
+
+fn request_live(mkt_owner: u64, pool_prog: u64, mkt_len: u64, mkt_magic: u64,
+    mkt_id: u64, pool_mkt_id: u64) -> bool {
+    mkt_owner == pool_prog && mkt_len >= 464 && mkt_magic == 1347701581 && mkt_id == pool_mkt_id
+}
+
+fn request_unlock(slot: u64, delay: u64) -> u64 { slot + delay }
+
+fn request_exit_cap(req: u64, nav: u64, total: u64) -> u64 { muldiv(req, nav, total) }

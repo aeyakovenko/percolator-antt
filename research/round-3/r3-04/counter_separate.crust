@@ -1,0 +1,39 @@
+// R3-04 handler migration performance, form A: separate instructions.
+// Offline synthetic checked counter. Holds no tokens or SOL, deployed nowhere.
+//
+// One account, two fields. Capacity is set once at creation and never changes.
+// increment and decrement are separate instructions, each with its own guards.
+// Form B (counter_dispatch.crust) exposes the same two operations through one
+// dispatch instruction. The bench checks both forms agree on every corpus input
+// before comparing build time, proof-check time, ELF size and local LiteSVM CU.
+program r3_counter_separate;
+
+account Counter {
+    value: u64,
+    capacity: u64,
+
+    always value <= capacity;
+}
+
+instruction create(counter: new Counter, capacity: u64) {
+    counter.value = 0;
+    counter.capacity = capacity;
+    ensure counter.value == 0;
+    ensure counter.capacity == capacity;
+}
+
+instruction increment(counter: mut Counter, amount: u64) {
+    require amount > 0;
+    require amount <= counter.capacity - counter.value;
+    counter.value = counter.value + amount;
+    ensure counter.value == old(counter.value) + amount;
+    ensure counter.capacity == old(counter.capacity);
+}
+
+instruction decrement(counter: mut Counter, amount: u64) {
+    require amount > 0;
+    require amount <= counter.value;
+    counter.value = counter.value - amount;
+    ensure old(counter.value) - counter.value == amount;
+    ensure counter.capacity == old(counter.capacity);
+}

@@ -1,0 +1,78 @@
+{
+  "crust_checkout_pin_verified": true,
+  "crust_pin": "d435a917441abc7323a6ace64787cc5f73b56006",
+  "extended_cases_sha256": "6e5a28cfc527513e352c63803e6e4d881b8714496dac62869026708210efe02f",
+  "generated_python_sha256": "f72856f8e0bf62fa1b195f0d43ebcbe1f76ccfecc330073d3ae26904040043df",
+  "rattle_program_executed": false,
+  "reference": "RattleSolana/Rattle-Solana-Client@3527d4f10bc48b5024f413d5d74911910d9c6e9a amm/RattleAMM/Program.rt swapStep, swap",
+  "results": {
+    "extended/swap-128-bit": {
+      "error": "0x0",
+      "out": 168263146904466107,
+      "reserves": [
+        5123456789012345678,
+        6831736853095533893
+      ]
+    },
+    "extended/swap-b-for-a": {
+      "error": "0x0",
+      "out": 4960,
+      "reserves": [
+        995040,
+        2010000
+      ]
+    },
+    "extended/swap-fee-max": {
+      "error": "0x0",
+      "out": 17839,
+      "reserves": [
+        1010000,
+        1982161
+      ]
+    },
+    "extended/swap-fee-zero": {
+      "error": "0x0",
+      "out": 19801,
+      "reserves": [
+        1010000,
+        1980199
+      ]
+    },
+    "extended/swap-pays-nothing": {
+      "error": "0x200000000",
+      "out": null,
+      "reserves": [
+        1000000,
+        1000000
+      ]
+    },
+    "extended/swap-reserve-overflow": {
+      "error": "0x1800000000",
+      "out": null,
+      "reserves": [
+        18446744073709550617,
+        9223372036854775808
+      ]
+    },
+    "shared/exact-minimum-accepted": {
+      "error": "0x0",
+      "out": 2190,
+      "reserves": [
+        11234,
+        17810
+      ]
+    },
+    "shared/minimum-one-above-quote": {
+      "error": "0x200000000",
+      "out": null,
+      "reserves": [
+        10000,
+        20000
+      ]
+    }
+  },
+  "schema": "percolator/crust-rattle-amm-swap/v1",
+  "shared_fixture_sha256": "c8193f3c8f92bdddf1f449c662d5b1ea7ab3a5633d4eeef023db5276859696ee",
+  "solana_runtime_executed": false,
+  "source_sha256": "22f66ca3128d6e5aa1b2f24483887c1a70792337a2dbcc7f63c24f022a5a5215"
+}

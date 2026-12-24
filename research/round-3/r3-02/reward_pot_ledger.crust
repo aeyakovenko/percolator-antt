@@ -1,0 +1,60 @@
+// R3-02 single-program Z3 proof model: fixed-snapshot epoch reward pot ledger.
+// Status: proposed research, not funded. Offline synthetic model; holds no tokens or SOL.
+// Not an audit and makes no claim about live liquidity or full Percolator correctness.
+//
+// Models the conservation rule and floor-rounded entitlement update for a single
+// settled reward pot (synthetic percolator-lean#437 shape). Per-participant claim
+// bitmasks and bounded multi-participant orderings are checked in accounting_model.crust.
+program r3_reward_pot_ledger;
+
+account RewardPot {
+    funded: u64,
+    total_weight: u64,
+    paid_total: u64,
+    cash_remaining: u64,
+    unclaimed_weight: u64,
+    settled: u64,
+
+    always paid_total + cash_remaining == funded;
+    always unclaimed_weight <= total_weight;
+    always settled <= 1;
+}
+
+instruction create(pot: new RewardPot) {
+    pot.funded = 0;
+    pot.total_weight = 0;
+    pot.paid_total = 0;
+    pot.cash_remaining = 0;
+    pot.unclaimed_weight = 0;
+    pot.settled = 0;
+}
+
+instruction fund_and_settle(pot: mut RewardPot, funded: u64, total_weight: u64) {
+    require pot.settled == 0;
+    require funded > 0;
+    require total_weight > 0;
+    pot.funded = funded;
+    pot.total_weight = total_weight;
+    pot.paid_total = 0;
+    pot.cash_remaining = funded;
+    pot.unclaimed_weight = total_weight;
+    pot.settled = 1;
+
+    ensure pot.cash_remaining == funded;
+    ensure pot.settled == 1;
+}
+
+instruction claim_share(pot: mut RewardPot, weight: u64) {
+    require pot.settled == 1;
+    require weight > 0;
+    require weight <= pot.unclaimed_weight;
+    require pot.total_weight > 0;
+    let payout = muldiv(pot.funded, weight, pot.total_weight);
+    require payout <= pot.cash_remaining;
+    pot.paid_total = pot.paid_total + payout;
+    pot.cash_remaining = pot.cash_remaining - payout;
+    pot.unclaimed_weight = pot.unclaimed_weight - weight;
+
+    ensure pot.paid_total == old(pot.paid_total) + muldiv(old(pot.funded), weight, old(pot.total_weight));
+    ensure old(pot.cash_remaining) - pot.cash_remaining == muldiv(old(pot.funded), weight, old(pot.total_weight));
+}

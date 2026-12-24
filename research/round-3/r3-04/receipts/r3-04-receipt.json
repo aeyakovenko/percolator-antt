@@ -1,0 +1,3727 @@
+{
+ "build_repeat": 10,
+ "build_runs": {
+  "dispatch": [
+   {
+    "built_first": false,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 0,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.943
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.9,
+    "round": 1,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 1.1336
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 2,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9701
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 3,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9805
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 4,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9533
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 5,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9268
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 6,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9497
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 7,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9697
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 8,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9386
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 47,
+    "bytes_queries": 479,
+    "bytes_status": "proved",
+    "elf_bytes": 1064,
+    "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+    "proof_seconds": 0.7,
+    "round": 9,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 1 || counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure kind != 2 || old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "handle",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9775
+   }
+  ],
+  "separate": [
+   {
+    "built_first": true,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.8,
+    "round": 0,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9942
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.9,
+    "round": 1,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 1.1746
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.8,
+    "round": 2,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 1.0957
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.8,
+    "round": 3,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9988
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.7,
+    "round": 4,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9338
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.7,
+    "round": 5,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 1.0103
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.8,
+    "round": 6,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 1.0346
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.7,
+    "round": 7,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.963
+   },
+   {
+    "built_first": true,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.7,
+    "round": 8,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9717
+   },
+   {
+    "built_first": false,
+    "bytes_paths": 56,
+    "bytes_queries": 587,
+    "bytes_status": "proved",
+    "elf_bytes": 1256,
+    "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+    "proof_seconds": 0.7,
+    "round": 9,
+    "rules": [
+     {
+      "instruction": "create",
+      "rule": "ensure counter.value == 0",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "ensure counter.capacity == capacity",
+      "status": "proved"
+     },
+     {
+      "instruction": "create",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.value == old(counter.value) + amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "increment",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure old(counter.value) - counter.value == amount",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "ensure counter.capacity == old(counter.capacity)",
+      "status": "proved"
+     },
+     {
+      "instruction": "decrement",
+      "rule": "always value <= capacity (counter: Counter)",
+      "status": "proved"
+     }
+    ],
+    "toolchain": {
+     "compiler_sha256": "fe1402f6213718b159a84e43993a0288183d14e4a5f1fe1d6eb8734e9c5ddfe0",
+     "crust": "0.1.0",
+     "z3": "4.13.0"
+    },
+    "wall_seconds": 0.9872
+   }
+  ]
+ },
+ "corpus_cases": 74,
+ "crust_checkout_clean": true,
+ "crust_checkout_pin_verified": true,
+ "crust_checkout_revision": "c8009ac2f029bca4f25b2b2aa874b8e5f329ecc9",
+ "crust_pin": "c8009ac2f029bca4f25b2b2aa874b8e5f329ecc9",
+ "cu_repeat": 3,
+ "host": {
+  "machine": "x86_64",
+  "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+  "python": "3.12.3",
+  "solders": "0.29.0",
+  "z3": "4.13.0"
+ },
+ "limitations": [
+  "Local LiteSVM compute units on synthetic fixtures; not on-chain results.",
+  "One harmless example (checked counter), one host, one Crust pin.",
+  "Build wall time includes Python startup and Z3 proof; proof_seconds is the compiler receipt's own figure. Both are reported, neither is hidden.",
+  "The corpus is a finite grid including boundary values; it is not a theorem. The theorems are the Z3 rule proofs listed per form.",
+  "Create and setup transactions are not part of the measured operation CU."
+ ],
+ "replay": {
+  "dispatch": [
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 0,
+    "capacity": 0,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 1,
+    "capacity": 0,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 18446744073709551615,
+    "capacity": 0,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 0,
+    "capacity": 0,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 1,
+    "capacity": 0,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 18446744073709551615,
+    "capacity": 0,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 0,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "dd8acda5b13797165a2ea293cd86df598d78dff64f912c4713d8a5f19e8483b2",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 100,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "4feb9f0df902dc0adf2563813791cf3fc8be3b1ae9fb971648fe10ab69613e64",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 41,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c49a738f39c43f4a333bc26b4441e275070d134b7a3b3a3149f8b619b035c0a6",
+    "amount": 40,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 80,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "07be4873631f0b4cb7af3107dec1dc2ceed4f28caa73ddc4dbb6585e152642a4",
+    "amount": 41,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 81,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 60,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 100,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 61,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "e10a45ba6bb8dcd7c30a8a5facf004bde44ca6370ae8008bac0cd6d5096942a4",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 39,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 40,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 0,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 41,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 60,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 61,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 100,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 2,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 99,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "fa8cc69ee93120fd874c2fd3a56949472258b0b6283b2f1c0a68d31864346aaa",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 98,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "09782d7575e2cd99aa8ec409f1618110f4d359fdb75ae055d9d2fe6815377946",
+    "amount": 2,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 97,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 99,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 0,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 50,
+    "compute_units_runs": [
+     50,
+     50,
+     50
+    ],
+    "compute_units_worst": 50,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 99,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 58,
+    "compute_units_runs": [
+     58,
+     58,
+     58
+    ],
+    "compute_units_worst": 58,
+    "final_value": 0,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 0,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 42,
+    "compute_units_runs": [
+     42,
+     42,
+     42
+    ],
+    "compute_units_worst": 42,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "0d8062688736be98399d6d14105971c7c8aba97a56b5eb9635f9a61b417da065",
+    "amount": 1,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "bab6764bc31685dd9d1a7ab180874fba140a79b3b81be202eaaff9b807f3de34",
+    "amount": 18446744073709551615,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 60,
+    "compute_units_runs": [
+     60,
+     60,
+     60
+    ],
+    "compute_units_worst": 60,
+    "final_value": 18446744073709551615,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 0,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 44,
+    "compute_units_runs": [
+     44,
+     44,
+     44
+    ],
+    "compute_units_worst": 44,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 1,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 18446744073709551615,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 51,
+    "compute_units_runs": [
+     51,
+     51,
+     51
+    ],
+    "compute_units_worst": 51,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   }
+  ],
+  "separate": [
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 0,
+    "capacity": 0,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 1,
+    "capacity": 0,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 18446744073709551615,
+    "capacity": 0,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 0,
+    "capacity": 0,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 1,
+    "capacity": 0,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3ee100d22edb5c06b146a3ddf8fc898f5e17d0a9d62a7f9255773aa5979d339a",
+    "amount": 18446744073709551615,
+    "capacity": 0,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 1,
+    "kind": 1,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 0,
+    "capacity": 1,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "656f3442a9830a0f9ccff5dc36096157991d2afa0868fb32f5d404a9b6dece0e",
+    "amount": 1,
+    "capacity": 1,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 0,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 2,
+    "capacity": 1,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "aa03fe992ef6f451e2092de10408a7d29c5c8c77d1f3d3ee28f4cb2679c1ea39",
+    "amount": 18446744073709551615,
+    "capacity": 1,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 1,
+    "kind": 2,
+    "value": 1
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "dd8acda5b13797165a2ea293cd86df598d78dff64f912c4713d8a5f19e8483b2",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 100,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "4feb9f0df902dc0adf2563813791cf3fc8be3b1ae9fb971648fe10ab69613e64",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 41,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c49a738f39c43f4a333bc26b4441e275070d134b7a3b3a3149f8b619b035c0a6",
+    "amount": 40,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 80,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "07be4873631f0b4cb7af3107dec1dc2ceed4f28caa73ddc4dbb6585e152642a4",
+    "amount": 41,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 81,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 60,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 100,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 61,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 40,
+    "kind": 1,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "e10a45ba6bb8dcd7c30a8a5facf004bde44ca6370ae8008bac0cd6d5096942a4",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 39,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 40,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 0,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 41,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 60,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 61,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "41d599e026f8e000585b00af8171d423f7daa0e4df1a5d1261092941758f1a53",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 40,
+    "kind": 2,
+    "value": 40
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 100,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 2,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 99,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 99,
+    "kind": 1,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "fa8cc69ee93120fd874c2fd3a56949472258b0b6283b2f1c0a68d31864346aaa",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 98,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "09782d7575e2cd99aa8ec409f1618110f4d359fdb75ae055d9d2fe6815377946",
+    "amount": 2,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 97,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 99,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 0,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 99,
+    "kind": 2,
+    "value": 99
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 49,
+    "compute_units_runs": [
+     49,
+     49,
+     49
+    ],
+    "compute_units_worst": 49,
+    "final_value": 100,
+    "kind": 1,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 0,
+    "capacity": 100,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "6521a5d14f12b381243c455aa30d71076521b3506ebfe50962ad5e4ef89ee5a3",
+    "amount": 1,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 99,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "3b5c6c87d583de10ec33e9c06eec005b8934ad1648b194ac61b27f7763160569",
+    "amount": 100,
+    "capacity": 100,
+    "compute_units_median": 62,
+    "compute_units_runs": [
+     62,
+     62,
+     62
+    ],
+    "compute_units_worst": 62,
+    "final_value": 0,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 101,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "c084fb7e803d50b21947e4803288a701701d6646b8627ad184019a61d2645730",
+    "amount": 18446744073709551615,
+    "capacity": 100,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 100,
+    "kind": 2,
+    "value": 100
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 0,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 43,
+    "compute_units_runs": [
+     43,
+     43,
+     43
+    ],
+    "compute_units_worst": 43,
+    "final_value": 0,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "0d8062688736be98399d6d14105971c7c8aba97a56b5eb9635f9a61b417da065",
+    "amount": 1,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 1,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": true,
+    "account_bytes_sha256": "bab6764bc31685dd9d1a7ab180874fba140a79b3b81be202eaaff9b807f3de34",
+    "amount": 18446744073709551615,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 18446744073709551615,
+    "kind": 1,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 0,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 54,
+    "compute_units_runs": [
+     54,
+     54,
+     54
+    ],
+    "compute_units_worst": 54,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 1,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   },
+   {
+    "accepted": false,
+    "account_bytes_sha256": "76a6ec9201560464415e0d937e5d32cdfe4a4cac06c5c9831b14969acd407643",
+    "amount": 18446744073709551615,
+    "capacity": 18446744073709551615,
+    "compute_units_median": 57,
+    "compute_units_runs": [
+     57,
+     57,
+     57
+    ],
+    "compute_units_worst": 57,
+    "final_value": 0,
+    "kind": 2,
+    "value": 0
+   }
+  ]
+ },
+ "schema": "crust-r3/handler-migration-performance-receipt/v1",
+ "slot": "R3-04",
+ "sources": {
+  "dispatch": {
+   "path": "counter_dispatch.crust",
+   "sha256": "bd1773e388ecaa7bbb0c728049b0f504bdace4be5be638fbe7c268fe035a948f"
+  },
+  "separate": {
+   "path": "counter_separate.crust",
+   "sha256": "a6b7db07f20d91a91450624f81fc74df5f7de685ec8fe6aa406231d0d378c6bb"
+  }
+ },
+ "status": "forms_agree",
+ "summary": {
+  "dispatch": {
+   "build_wall_seconds": {
+    "median": 0.9615,
+    "min": 0.9268,
+    "runs": [
+     0.943,
+     1.1336,
+     0.9701,
+     0.9805,
+     0.9533,
+     0.9268,
+     0.9497,
+     0.9697,
+     0.9386,
+     0.9775
+    ],
+    "worst": 1.1336
+   },
+   "bytes_proof": {
+    "paths": 47,
+    "queries": 479,
+    "status": "proved"
+   },
+   "cases_accepted": 18,
+   "cases_rejected": 56,
+   "cu_accepted_median_of_medians": 60.0,
+   "cu_accepted_worst": 60,
+   "cu_by_operation": {
+    "decrement_accepted": {
+     "cases": 8,
+     "median": 58.0,
+     "worst": 58
+    },
+    "decrement_rejected": {
+     "cases": 29,
+     "median": 51,
+     "worst": 51
+    },
+    "increment_accepted": {
+     "cases": 10,
+     "median": 60.0,
+     "worst": 60
+    },
+    "increment_rejected": {
+     "cases": 27,
+     "median": 50,
+     "worst": 50
+    }
+   },
+   "cu_rejected_median_of_medians": 50.0,
+   "cu_rejected_worst": 51,
+   "elf_bytes": 1064,
+   "elf_sha256": "368dcc2273809ac0cc6a5289c8393daa2f7cfe35ffce2efa0406a927d2565421",
+   "proof_seconds": {
+    "median": 0.7,
+    "min": 0.7,
+    "runs": [
+     0.7,
+     0.9,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7,
+     0.7
+    ],
+    "worst": 0.9
+   },
+   "rules_proved": "7/7"
+  },
+  "separate": {
+   "build_wall_seconds": {
+    "median": 0.9964999999999999,
+    "min": 0.9338,
+    "runs": [
+     0.9942,
+     1.1746,
+     1.0957,
+     0.9988,
+     0.9338,
+     1.0103,
+     1.0346,
+     0.963,
+     0.9717,
+     0.9872
+    ],
+    "worst": 1.1746
+   },
+   "bytes_proof": {
+    "paths": 56,
+    "queries": 587,
+    "status": "proved"
+   },
+   "cases_accepted": 18,
+   "cases_rejected": 56,
+   "cu_accepted_median_of_medians": 54.0,
+   "cu_accepted_worst": 62,
+   "cu_by_operation": {
+    "decrement_accepted": {
+     "cases": 8,
+     "median": 62.0,
+     "worst": 62
+    },
+    "decrement_rejected": {
+     "cases": 29,
+     "median": 57,
+     "worst": 57
+    },
+    "increment_accepted": {
+     "cases": 10,
+     "median": 54.0,
+     "worst": 54
+    },
+    "increment_rejected": {
+     "cases": 27,
+     "median": 49,
+     "worst": 49
+    }
+   },
+   "cu_rejected_median_of_medians": 54.0,
+   "cu_rejected_worst": 57,
+   "elf_bytes": 1256,
+   "elf_sha256": "99724e4033071c502089cdbd971b9101967c77b0992ea16c0b1c7d54f7bb1363",
+   "proof_seconds": {
+    "median": 0.75,
+    "min": 0.7,
+    "runs": [
+     0.8,
+     0.9,
+     0.8,
+     0.8,
+     0.7,
+     0.7,
+     0.8,
+     0.7,
+     0.7,
+     0.7
+    ],
+    "worst": 0.9
+   },
+   "rules_proved": "9/9"
+  }
+ },
+ "what_each_form_verifies": {
+  "dispatch": "Z3 proves every written rule of create/handle over the compiled sBPF, plus the always value <= capacity invariant; the handle rules are stated per kind, so a skipped kind branch is proved vacuous, not skipped.",
+  "not_verified": "No proof check was skipped for either form. Neither form proves anything about upstream Lean-SVM handlers, deployed programs, signers beyond the account layout used here, CPI, or on-chain compute units.",
+  "separate": "Z3 proves every written rule of create/increment/decrement over the compiled sBPF, plus the always value <= capacity invariant; the bytes proof covers the compiled instructions against the source meaning."
+ }
+}

@@ -1,0 +1,161 @@
+{
+  "schema": "crust/rattle-amm-swap-extended/v1",
+  "subject": "Rattle AMM Swap (tag 2), constant-product pool without virtual reserves",
+  "reference": {
+    "repository": "https://github.com/RattleSolana/Rattle-Solana-Client",
+    "commit": "3527d4f10bc48b5024f413d5d74911910d9c6e9a",
+    "functions": [
+      "amm/RattleAMM/Program.rt swapStep",
+      "amm/RattleAMM/Program.rt swap"
+    ],
+    "error_codes": "Solana built-in program errors: InvalidArgument 0x200000000, InsufficientFunds 0x600000000, ArithmeticOverflow 0x1800000000"
+  },
+  "formula": {
+    "after_fee": "floor(amount_in * (10000 - fee_bps) / 10000)",
+    "amount_out": "floor(after_fee * reserve_out / (reserve_in + after_fee))",
+    "reserve_in_after": "reserve_in + amount_in  (the whole input, so the fee stays in the pool)",
+    "reserve_out_after": "reserve_out - amount_out",
+    "refuse_if": [
+      "reserve_in == 0 or reserve_out == 0 -> InsufficientFunds",
+      "fee_bps > 1000 -> InvalidArgument",
+      "reserve_in + after_fee > 2^64-1 -> ArithmeticOverflow",
+      "amount_out == 0 or amount_out < min_out or amount_out >= reserve_out -> InvalidArgument",
+      "reserve_in + amount_in > 2^64-1 -> ArithmeticOverflow"
+    ],
+    "on_refusal": "no reserve changes"
+  },
+  "numbers": "u64 values are decimal strings so any JSON parser keeps them exact",
+  "instruction_data": "[2, direction u8, amount_in u64 LE, min_out u64 LE]; direction 0 is A for B, 1 is B for A",
+  "out_of_scope": "account, signer, mint and vault checks, token transfers, curve pools with virtual reserves, and any validator replay",
+  "cases": [
+    {
+      "id": "swap-b-for-a",
+      "why": "the other direction",
+      "pool": {
+        "reserve_a": "1000000",
+        "reserve_b": "2000000",
+        "fee_bps": 30
+      },
+      "instruction": {
+        "direction": 1,
+        "amount_in": "10000",
+        "min_out": "0",
+        "data_hex": "020110270000000000000000000000000000"
+      },
+      "expect": {
+        "result": "ok",
+        "amount_out": "4960",
+        "reserve_a": "995040",
+        "reserve_b": "2010000"
+      }
+    },
+    {
+      "id": "swap-128-bit",
+      "why": "reserves near 2^62, so amount * reserve needs the 128-bit path",
+      "pool": {
+        "reserve_a": "5000000000000000000",
+        "reserve_b": "7000000000000000000",
+        "fee_bps": 25
+      },
+      "instruction": {
+        "direction": 0,
+        "amount_in": "123456789012345678",
+        "min_out": "1",
+        "data_hex": "02004ef330a64b9bb6010100000000000000"
+      },
+      "expect": {
+        "result": "ok",
+        "amount_out": "168263146904466107",
+        "reserve_a": "5123456789012345678",
+        "reserve_b": "6831736853095533893"
+      }
+    },
+    {
+      "id": "swap-fee-zero",
+      "why": "no fee",
+      "pool": {
+        "reserve_a": "1000000",
+        "reserve_b": "2000000",
+        "fee_bps": 0
+      },
+      "instruction": {
+        "direction": 0,
+        "amount_in": "10000",
+        "min_out": "1",
+        "data_hex": "020010270000000000000100000000000000"
+      },
+      "expect": {
+        "result": "ok",
+        "amount_out": "19801",
+        "reserve_a": "1010000",
+        "reserve_b": "1980199"
+      }
+    },
+    {
+      "id": "swap-fee-max",
+      "why": "the 10% fee cap",
+      "pool": {
+        "reserve_a": "1000000",
+        "reserve_b": "2000000",
+        "fee_bps": 1000
+      },
+      "instruction": {
+        "direction": 0,
+        "amount_in": "10000",
+        "min_out": "1",
+        "data_hex": "020010270000000000000100000000000000"
+      },
+      "expect": {
+        "result": "ok",
+        "amount_out": "17839",
+        "reserve_a": "1010000",
+        "reserve_b": "1982161"
+      }
+    },
+    {
+      "id": "swap-pays-nothing",
+      "why": "rounds to zero output; refused even with min_out 0",
+      "pool": {
+        "reserve_a": "1000000",
+        "reserve_b": "1000000",
+        "fee_bps": 30
+      },
+      "instruction": {
+        "direction": 0,
+        "amount_in": "1",
+        "min_out": "0",
+        "data_hex": "020001000000000000000000000000000000"
+      },
+      "expect": {
+        "result": "refused",
+        "error": "InvalidArgument",
+        "error_code": "0x200000000",
+        "reserve_a": "1000000",
+        "reserve_b": "1000000"
+      }
+    },
+    {
+      "id": "swap-reserve-overflow",
+      "why": "reserve + amount after fee fits in u64, reserve + full amount does not",
+      "pool": {
+        "reserve_a": "18446744073709550617",
+        "reserve_b": "9223372036854775808",
+        "fee_bps": 30
+      },
+      "instruction": {
+        "direction": 0,
+        "amount_in": "1000",
+        "min_out": "1",
+        "data_hex": "0200e8030000000000000100000000000000"
+      },
+      "expect": {
+        "result": "refused",
+        "error": "ArithmeticOverflow",
+        "error_code": "0x1800000000",
+        "reserve_a": "18446744073709550617",
+        "reserve_b": "9223372036854775808"
+      }
+    }
+  ],
+  "note": "Crust-side extras beyond the shared two-case fixture in shared-fixtures/rattle-amm-swap; not part of the upstream ask."
+}
